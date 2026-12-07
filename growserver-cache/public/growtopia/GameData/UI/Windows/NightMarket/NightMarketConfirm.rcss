@@ -1,0 +1,114 @@
+/* Separate purchase / re-roll confirmation popup (NightMarketConfirm.rml). The window frame, dimmed
+   backdrop and X button come from BasePopup.rcss; this file only sizes the window and styles the
+   content to match the Night Market design (dark teal panel, cream text, green purchase button). */
+
+@spritesheet nightmarket_confirm_title_sprites {
+    src: interface\large\gui_sales_man_icon_beta.rttex;
+    resolution: 1x;
+    nightmarket_confirm_title_icon: 0px 0px 32px 32px;
+}
+
+.window {
+    min-width: 620dp;
+}
+
+.window .bg {
+    overflow-y: visible;
+    background-color: rgb(22, 96, 128);
+}
+
+#night-market-confirm {
+    display: block;
+    width: 100%;
+}
+
+#night-market-confirm-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
+.night-market-confirm-sales-icon {
+    width: 64dp;
+    height: 64dp;
+    margin-right: 16dp;
+    flex-shrink: 0;
+    decorator: image(nightmarket_confirm_title_icon);
+}
+
+.night-market-confirm-item-icon {
+    width: 64dp;
+    height: 64dp;
+    margin-right: 16dp;
+    padding: 0dp;
+    border: 5dp white;
+    border-radius: 16dp;
+    background-color: rgba(0, 0, 0, 128);
+    color: rgb(255, 255, 255);
+    margin-top: 12dp;
+}
+
+.night-market-confirm-title {
+    color: rgb(255, 255, 255);
+    font-size: 40dp;
+    font-weight: bold;
+}
+
+.night-market-confirm-body {
+    margin-top: 18dp;
+}
+
+.night-market-confirm-row {
+    margin-bottom: 14dp;
+}
+
+.night-market-confirm-text {
+    color: rgb(250, 239, 206);
+    font-size: 28dp;
+}
+
+.night-market-confirm-label-green {
+    color: rgb(76, 217, 100);
+    font-size: 28dp;
+}
+
+.night-market-confirm-label-purple {
+    color: rgb(214, 140, 240);
+    font-size: 28dp;
+}
+
+#night-market-confirm-footer {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 14dp;
+}
+
+/* Short on gems: the purchase button and the Get Gems button share the row. */
+#night-market-confirm-footer.with-get-gems .night-market-confirm-button {
+    width: 44%;
+}
+
+.night-market-confirm-get-gems {
+    margin-left: 12dp;
+}
+
+.night-market-confirm-button {
+    width: 55%;
+    padding: 6dp 12dp 8dp 12dp;
+    text-align: center;
+    sound-on-click: true;
+}
+
+/* Same inline currency icon treatment as the Night Market card buy buttons. */
+.night-market-confirm-button .image {
+    display: inline-block;
+    width: 24dp;
+    height: 24dp;
+    padding: 0dp;
+    transform: translateY(10%) translateX(-20%);
+}
+
+.night-market-confirm-price {
+    font-size: 30dp;
+}

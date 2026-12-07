@@ -1,0 +1,27 @@
+{
+  "serverName": "MagnoliaPS",
+  "logoPath": "branding/logo.png",
+  "skipIntro": true,
+  "enableDeveloperMenu": false,
+  "minecraftHealthBar": true,
+  "growtopiaLoadingScreen": false,
+  "modernSidebarHud": true,
+  "modernSidebarHudScale": 0.9,
+  "hideLegacyCustomItemWarning": true,
+  "splashes": [
+    "Welcome to {serverName}!",
+    "Watch out for Lava, Cactus, and Acid hazards!"
+  ],
+  "version": "V1.1",
+  "discordUrl": "https://discord.com/",
+  "menuButton": {
+    "text": "@salakpatty",
+    "url": "https://www.tiktok.com/@salakpatty",
+    "color": "#121212",
+    "textColor": "#FFFFFF",
+    "iconPath": "branding/tiktok.svg",
+    "iconEnabled": true
+  },
+  "autofillLabel": "Autofill",
+  "autofillAccent": "#E3B5FF"
+}

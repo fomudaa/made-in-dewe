@@ -1,0 +1,62 @@
+<rml>
+    <head>
+        <title>NightMarketUi</title>
+        <link type="text/template" href="../Base/BasePopup.rml" />
+        <link type="text/template" href="../Base/WindowTitle.rml" />
+        <link type="text/template" href="../Templates/NightMarketCard.rml" />
+        <link type="text/template" href="../Templates/CircularLoader.rml" />
+        <link type="text/rcss" href="../Base/WindowTitle.rcss" />
+        <link type="text/rcss" href="NightMarket.rcss" />
+    </head>
+    <body template="BasePopup" class="show-scrollbar wondow-content-full wondow-content-horizontal">
+        <div data-model="NightMarketModel" id="night-market" class="font-content">
+        <div id="night-market-currency-bars">
+            <div class="currency-bar" id="night-market-gems-bar">
+                <div class="currency-bar-left">
+                    <div class="currency-bar-icon gems-icon"></div>
+                </div>
+                <div class="currency-bar-value">{{MoneyString(NightMarketModel.gems)}}</div>
+            </div>
+            <div class="currency-bar" id="night-market-wl-bar">
+                <div class="currency-bar-left">
+                    <div class="currency-bar-icon wl-icon"></div>
+                </div>
+                <div class="currency-bar-value">{{MoneyString(NightMarketModel.world_locks)}}</div>
+            </div>
+        </div>
+        
+        <div id="window-title">
+          <div class="title-icon" />
+          <div class="title-text font-title label">
+            <span data-rml="ToRMLText(Localize('[NIGHT_MARKET_TITLE]'))"/>
+          </div>
+        </div>
+            <p class="popup-header-text color_dreamsicle" data-rml="ToRMLText(Localize('[NIGHT_MARKET_DESCRIPTION]'))"/>
+            <div id="night-market-body">
+                <div class="night-market-content">
+                    <div class="night-market-card-slot" data-for="card : NightMarketModel.cards">
+                        <template src="NightMarketCard" />
+                    </div>
+                </div>
+            </div>
+            
+            <div id="night-market-toolbar">
+                  <div class="button night-market-reroll-button button-light-default-color" onclick="OnEvent(event, 'NightMarketUi.OnReroll')">
+                      <span class="night-market-reroll-label label" data-rml="ToRMLText(Localize('[NIGHT_MARKET_REROLL]'))" />
+                      <span class="image" data-style-decorator="'itemidimage(242)'"/>
+                      <span class="night-market-reroll-label label">{{MoneyString(NightMarketModel.reroll_cost)}}</span>
+                  </div>
+                  <span class="night-market-countdown label">{{TimeLeftFormat(NightMarketModel.end_epoch, 'Ends in {}', 'Ended')}}</span>
+            </div>
+
+            <!-- Full-window input blocker shown while a reroll/purchase request awaits the server's
+                 response (NightMarketModel.is_loading). Being a full-size, last-in-order element it
+                 swallows all clicks meant for the cards, buy buttons and reroll button underneath. -->
+            <div class="loading-popup" data-class-hidden="!NightMarketModel.is_loading">
+                <div class="loading-popup-box">
+                    <template src="CircularLoader" />
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

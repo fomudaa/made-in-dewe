@@ -1,0 +1,50 @@
+@spritesheet tiles_page1_sprite {
+    src: game/tiles_page1.rttex;
+    resolution: 1x;
+    clothing_equipped_tick: 640px 32px 32px 32px;
+    yellow_gem: 706px 32px 32px 32px;
+}
+
+@spritesheet tiles_page8_sprite {
+    src: game/tiles_page8.rttex;
+    resolution: 1x;
+    artifact_equipped_tick: 224px 352px 32px 32px;
+}
+
+@spritesheet tiles_page14_sprite {
+    src: game/tiles_page14.rttex;
+    resolution: 1x;
+    inventory_permanent_transmutation_icon: 896px 320px 32px 32px;
+    inventory_temporary_transmutation_icon: 928px 320px 32px 32px;
+}
+
+@spritesheet tiles_page16_sprite {
+    src: game/tiles_page16.rttex;
+    resolution: 1x;
+    gems_cluster1: 704px 832px 32px 32px;
+    gems_cluster2: 736px 832px 32px 32px;
+}
+
+@spritesheet tiles_page17_sprite {
+    src: game/tiles_page17.rttex;
+    resolution: 1x;
+    dungeon_start_ui_title_icon: 128px 960px 32px 32px;
+    dungeon_start_ui_invite_friends_icon: 128px 992px 32px 32px;
+}
+
+@spritesheet shop_banner3_sheet {
+    src: interface/large/gui_shop_buybanner3.rttex;
+    resolution: 1x;
+    piggy_bank_banner: 0px 1800px 512px 200px;
+    stpatrick_piggy_bank_banner_full: 1536px 1600px 512px 200px;
+    stpatrick_piggy_bank_banner: 1536px 1800px 512px 200px;
+}
+
+@spritesheet progress_bar_sprites2
+{
+	src: interface/large/gui_event_bar2.rttex;
+	piggybank-progress-l: 0px 256px   20px 64px;
+	piggybank-progress-c: 500px 256px   10px 64px;
+	piggybank-progress-r: 980px 256px   20px 64px;
+	piggybank-progress-fill: 20px 333px   10px 40px;
+}

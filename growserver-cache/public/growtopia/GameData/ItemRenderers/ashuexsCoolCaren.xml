@@ -1,0 +1,331 @@
+<?xml version="1.0"?>
+<ItemRenderer>
+	<Data>
+		<Sprite name="hatSprite" fileName="game/player_cosmetics4.rttex" textureSize="32" frame="4,14"/>
+		<Sprite name="hatSpriteGlow" fileName="game/player_cosmetics4.rttex" textureSize="32" frame="5,14"/>
+		<Sprite name="glowSprite" fileName="game/d_rlight.rttex" textureSize="128"/>
+		<Sprite name="glowFadingSquares" fileName="game/particles2.rttex" textureSize="32" frame="7,1"/>
+		<Sprite name="dogSprite" fileName="game/pets/p_coolcaren.rttex" textureSize="32" frame="1,1"/>
+		
+		<StateMachines>
+			<StateMachine name="Punch">
+				<States>
+					<State name="True"/>
+					<State name="False"/>
+				</States>
+				<Transitions>
+					<Transition from="False" to="True">
+						<Condition type="and">
+							<IsAction>PUNCH</IsAction>
+							<IsZombified>false</IsZombified>
+						</Condition>
+					</Transition>
+					<Transition from="True" to="False">
+						<Condition>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+			<StateMachine name="PetMotion">
+				<States>
+					<State name="None" />
+					<State name="Up" />
+					<State name="Down" />
+					<State name="Horizontal" />
+					<State name="Punch" />
+					<State name="Dance" />
+				</States>
+				<Transitions>
+					<Transition to="None" from="Punch|Up|Down|Horizontal|Dance">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.length" operator="Less" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">DANCE</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_DAB</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Up" from="Punch|None|Down|Horizontal|Dance">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.y" operator="Less">-0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">DANCE</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_DAB</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Down" from="Punch|None|Up|Horizontal|Dance">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.y" operator="Greater">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">DANCE</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_DAB</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Horizontal" from="Punch|None|Down|Up|Dance">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.x" operator="Greater" abs="true">0.1</IsVariableFloat>
+							<IsVariableFloat name="pet.velocity.y" operator="Less" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">DANCE</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_DAB</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Punch" from="None|Up|Down|Horizontal|Dance">
+						<Condition>
+							<IsAction>PUNCH</IsAction>
+						</Condition>
+					</Transition>					
+					<Transition to="Dance" from="None|Up|Down|Horizontal">
+						<Condition>
+							<IsAction>DANCE</IsAction>
+							<IsAction>DANCE_DAB</IsAction>
+							<IsAction>DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+			<StateMachine name="PlayerAction">
+				<States>
+					<State name="Idle" />
+					<State name="Punch" />
+					<State name="Move" />
+					<State name="Dance" />
+				</States>
+				<Transitions>
+					<Transition from="Idle|Punch|Dance" to="Move">
+						<Condition type="and">
+							<IsVariableFloat name="speed.length" operator="Greater" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">DANCE</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_DAB</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+					<Transition from="Move|Punch|Dance" to="Idle">
+						<Condition type="and">
+							<IsVariableFloat name="speed.length" operator="Less" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsAction operatorType="NotEqual">DANCE</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_DAB</IsAction>
+							<IsAction operatorType="NotEqual">DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+					<Transition from="Move|Idle|Dance" to="Punch">
+						<Condition>
+							<IsAction>PUNCH</IsAction>
+						</Condition>
+					</Transition>
+					<Transition from="Move|Idle|Punch" to="Dance">
+						<Condition>
+							<IsAction>DANCE</IsAction>
+							<IsAction>DANCE_DAB</IsAction>
+							<IsAction>DANCE_FLOSS</IsAction>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+			<StateMachine name="ActiveType">
+				<States>
+					<State name="ShowHat" />
+					<State name="ShowPet" />
+					<State name="Both" />
+				</States>
+				<Transitions>
+					<Transition to="Both" from="ShowHat|ShowPet">
+						<Condition>
+							<CompareCustomVariable VariableNameToCompare="Both">true</CompareCustomVariable>
+						</Condition>
+					</Transition>
+					<Transition to="ShowPet" from="ShowHat|Both">
+						<Condition type="and">
+							<CompareCustomVariable VariableNameToCompare="ShowHat">false</CompareCustomVariable>
+							<CompareCustomVariable VariableNameToCompare="ShowPet">true</CompareCustomVariable>
+						</Condition>
+					</Transition>
+					<Transition to="ShowHat" from="ShowPet|Both">
+						<Condition type="and">
+							<CompareCustomVariable VariableNameToCompare="ShowPet">false</CompareCustomVariable>
+							<CompareCustomVariable VariableNameToCompare="ShowHat">true</CompareCustomVariable>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+		</StateMachines>
+		<Animations>
+
+			<SpriteCurveAnimation name="a_hatSpriteGlow" sprite="hatSpriteGlow" isLoop="true" autoPlay="true" animTime="2000">
+				<Curve name="alpha">
+					<KeyFrame>0, 0</KeyFrame>
+					<KeyFrame>0.5, 1</KeyFrame>
+					<KeyFrame>1, 0</KeyFrame>
+				</Curve>
+			</SpriteCurveAnimation>
+			
+			
+			<SpriteAnimation name="dogSprite_idle" sprite="dogSprite" animTime="600" isLoop="true" playOnState="PetMotion.None">
+				<Frame>0,0</Frame>
+				<Frame>1,0</Frame>
+				<Frame>2,0</Frame>
+			</SpriteAnimation>			
+			
+			<SpriteAnimation name="dogSprite_dance" sprite="dogSprite" animTime="1200" isLoop="true" playOnState="PetMotion.Dance">
+				<Frame>1,1</Frame>
+				<Frame>2,1</Frame>
+				<Frame>3,1</Frame>				
+				<Frame>4,1</Frame>
+				<Frame>5,1</Frame>
+				<Frame>6,1</Frame>
+			</SpriteAnimation>
+
+			<SpriteAnimation name="dogSprite_move" sprite="dogSprite" animTime="600" isLoop="true" playOnState="PetMotion.Horizontal">
+				<Frame>3,0</Frame>
+				<Frame>4,0</Frame>
+				<Frame>5,0</Frame>
+			</SpriteAnimation>			
+			
+			<SpriteAnimation name="dogSprite_jump" sprite="dogSprite" animTime="50" isLoop="true" playOnState="PetMotion.Up">
+				<Frame>6,0</Frame>
+			</SpriteAnimation>
+
+			<SpriteAnimation name="dogSprite_fall" sprite="dogSprite" animTime="50" isLoop="true" playOnState="PetMotion.Down">
+				<Frame>7,0</Frame>
+			</SpriteAnimation>
+
+			<SpriteAnimation name="dogSprite_punch" sprite="dogSprite" animTime="50" isLoop="true" playOnState="PetMotion.Punch">
+				<Frame>0,1</Frame>
+			</SpriteAnimation>
+			
+		</Animations>
+		<ParticleSystems>
+			<ParticleSystem name="ps_godrays" renderStage="RenderBehind">
+				<Emitter>
+					<Set name="offset">0, -12</Set>
+					<Set name="lifeTime">60</Set>
+					<Set name="infParticles">true</Set>
+					<Set name="checkParticleNumToEmit">true</Set>
+					<Set name="particlesPerEmission">1</Set>
+					<Set name="particlesToEmit">1</Set>
+				</Emitter>
+				<Particle>
+					<Set name="sprite">glowSprite</Set>
+					<Set name="relativeToEmitter">true</Set>
+					<Set name="inSpecificOrder">false</Set>
+					<Set name="blendingMode">PREMULTIPLIED_ALPHA</Set>
+					<Set name="isBackgroundParticle">true</Set>
+					<Set name="lifeTime">60</Set>
+					<Select name="initialRotationRate" input="particleCounter">
+						<Item>-30</Item>
+						<Item>30</Item>
+					</Select>
+					<Curve name="initialAlpha">
+						<KeyFrame>0, 0</KeyFrame>
+						<KeyFrame>0.001667, 1</KeyFrame>
+						<KeyFrame>0.998333, 1</KeyFrame>
+						<KeyFrame>1, 0</KeyFrame>
+					</Curve>
+				</Particle>
+			</ParticleSystem>			
+			<ParticleSystem name="ps_squares" renderStage="RenderInFront">
+				<Emitter>
+					<Set name="offset">0, -20</Set>
+					<Set name="lifeTime">60</Set>
+					<Set name="infParticles">true</Set>
+					<Set name="particlesPerEmission">1</Set>
+					<Set name="particlesToEmit">1</Set>
+					<Set name="emissionInterval">0.3</Set>
+				</Emitter>
+				<Particle>
+					<Set name="sprite">glowFadingSquares</Set>
+					<Set name="relativeToEmitter">true</Set>
+					<Set name="inSpecificOrder">true</Set>
+					<Set name="blendingMode">PREMULTIPLIED_ALPHA</Set>
+					<Set name="isBackgroundParticle">false</Set>
+					<Set name="lifeTime">1.0</Set>
+					<Random name="offset" min="-40,-40" max="40,40"/>
+					<Select name="initalRGB" input="randomNumber">
+						<Item>1.000,0.718,0.965</Item>
+						<Item>1.000,0.725,0.365</Item>
+						<Item>0.569,0.702,1.000</Item>
+						<Item>0.886,0.886,0.357</Item>
+						<Item>0.533,0.914,0.596</Item>
+						<Item>0.427,0.851,0.953</Item>
+						<Item>0.306,0.859,0.553</Item>
+					</Select>
+					<Curve name="initialScale">
+						<KeyFrame>0, 0.25, 0.25</KeyFrame>
+						<KeyFrame>0.5, 1, 1</KeyFrame>
+						<KeyFrame>1, 1, 1</KeyFrame>
+					</Curve>
+					<Curve name="initialAlpha">
+						<KeyFrame>0, 0</KeyFrame>
+						<KeyFrame>0.5, 1</KeyFrame>
+						<KeyFrame>0.6, 1</KeyFrame>
+						<KeyFrame>1, 0</KeyFrame>
+					</Curve>
+				</Particle>
+			</ParticleSystem>
+		</ParticleSystems>
+		<RenderOptions>
+			<Default>
+				<Set name="IgnorePunchTypeCheck">true</Set>
+				<Set name="UserNameOffset">8</Set>
+				<Set name="NeedRenderPet">true</Set>
+				<Set name="DisableDefaultAncestralParticleEffects">true</Set>
+				<Set name="PetOffsetDuplication">-32,0</Set>
+				<Set name="UsePetForceFaceTime">false</Set>
+			</Default>
+		</RenderOptions>
+		<VariableMap>
+			<Set name="ShowHat" UIOrder="1" RadioGroup="1" UIName="Only Hat">false</Set>
+			<Set name="ShowPet" UIOrder="2" RadioGroup="1" UIName="Only Pet">false</Set>
+			<Set name="Both" UIOrder="3" RadioGroup="1" UIName="Both">true</Set>
+		</VariableMap>
+	</Data>
+	<RenderRules>
+		<RenderHat>
+			<SpriteRender name="hatSprite" offset="0,-16" alignment="DOWN_CENTER" onState="ActiveType.ShowHat|ActiveType.Both"/>
+			<SpriteRender name="hatSpriteGlow" offset="0,-16" alignment="DOWN_CENTER" drawShadow="false" onState="ActiveType.ShowHat|ActiveType.Both"/>
+		</RenderHat>
+		<RenderPet>
+			<SpriteRender name="dogSprite" offset="-16,0" alignment="DOWN_CENTER" onState="ActiveType.ShowPet|ActiveType.Both"/>
+		</RenderPet>
+		<UpdatePet>
+			<ContextUpdate type="SetPetWalkRunJump">
+				<Set name="PetWalkRunJump.minSpeed">500</Set>
+				<Set name="PetWalkRunJump.distSpeedMult">10</Set>
+			</ContextUpdate>
+		</UpdatePet>
+		<AddClothingParticles>
+			<ParticleSystemUpdate name="ps_godrays" onState="PetMotion.Dance"/>
+			<ParticleSystemUpdate name="ps_squares" onState="PetMotion.Dance"/>
+			<!-- Same as DanceMastersCrown's SwitchOff(): while dancing stop here, otherwise kill the 60s ray right away -->
+			<StopIf>
+				<IsInState name="PetMotion.Dance">true</IsInState>
+			</StopIf>
+			<ParticleSystemOff name="ps_godrays"/>
+		</AddClothingParticles>
+		<RenderBehind value="playerCenter">
+			<StopIf>
+				<IsVariableBool name="isMannequin">true</IsVariableBool>
+			</StopIf>
+			<StopIf>
+				<IsAction>DIE</IsAction>
+				<IsWearing slot="SHIRT">ITEM_ID_TACTICAL_STEALTH_DEVICE</IsWearing>
+			</StopIf>
+			<StopIf type="or">
+				<IsRenderMod>RENDER_MOD_PLAYER_SHADOW</IsRenderMod>
+				<IsRenderMod>RENDER_MOD_SPIRIT_GUIDE</IsRenderMod>
+				<IsRenderMod>RENDER_MOD_RAINBOW_GUY</IsRenderMod>
+				<IsZombified>true</IsZombified>
+				<IsSleepingOnaBed>true</IsSleepingOnaBed>
+			</StopIf>
+		</RenderBehind>
+	</RenderRules>
+</ItemRenderer>

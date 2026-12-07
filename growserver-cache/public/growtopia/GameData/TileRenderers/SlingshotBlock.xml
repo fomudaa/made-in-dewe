@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ItemRenderer itemID="ITEM_ID_SLINGSHOT_BLOCK">
+	<Data>
+		<Sprite name="s_TileBg" fileName="game/tiles_page18.rttex" textureSize="32" frame="8,1"/>
+		<Sprite name="s_TileFg" fileName="game/tiles_page18.rttex" textureSize="32" frame="8,2"/>
+		<Animations>
+			<SpriteAnimation sprite="s_TileBg" name="a_TileBgOn" playOnState="sm_tile.OnTile">
+				<Frame>9,1</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_TileBg" name="a_TileBgOff" playOnState="sm_tile.OffTile">
+				<Frame>8,1</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_TileBg" name="a_TileBgJump" playOnState="sm_tile.JumpFromTile">
+				<Frame>10,1</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_TileFg" name="a_TileFgOn" playOnState="sm_tile.OnTile">
+				<Frame>9,2</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_TileFg" name="a_TileFgOff" playOnState="sm_tile.OffTile">
+				<Frame>8,2</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_TileFg" name="a_TileFgJump" playOnState="sm_tile.JumpFromTile">
+				<Frame>10,2</Frame>
+			</SpriteAnimation>
+		</Animations>
+		<StateMachines>
+			<StateMachine name="sm_tile">
+				<States start="OffTile">
+					<State name="OffTile"/>
+					<State name="OnTile"/>
+					<State name="JumpFromTile" ExitTime="0.5"/>
+				</States>
+				<Transitions>
+					<Transition to="JumpFromTile" from="OffTile|OnTile">
+						<Condition>
+							<IsVariableBool name="tile.anyPlayerJumpedFrom">true</IsVariableBool>
+						</Condition>
+					</Transition>
+					<Transition to="OnTile" from="JumpFromTile">
+						<Condition>
+							<IsVariableBool name="tile.anyPlayerOver">true</IsVariableBool>
+						</Condition>
+					</Transition>
+					<Transition to="OffTile" from="JumpFromTile">
+						<Condition>
+							<IsVariableBool name="tile.anyPlayerOver">false</IsVariableBool>
+						</Condition>
+					</Transition>
+					<Transition to="OnTile" from="OffTile">
+						<Condition>
+							<IsVariableBool name="tile.anyPlayerOver">true</IsVariableBool>
+						</Condition>
+					</Transition>
+					<Transition to="OffTile" from="OnTile">
+						<Condition>
+							<IsVariableBool name="tile.anyPlayerOver">false</IsVariableBool>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+		</StateMachines>
+	</Data>
+	<RenderRules>
+		<Render>
+			<SpriteRender name="s_TileBg" blend="PREMULTIPLIED_ALPHA"/>
+		</Render>
+		<RenderFront>
+			<SpriteRender name="s_TileFg"/>
+		</RenderFront>
+	</RenderRules>
+</ItemRenderer>

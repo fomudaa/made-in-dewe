@@ -1,0 +1,22 @@
+node_modules/
+.env
+vendor/
+data/client/client.data
+client.data
+gtps3_ref/
+data_store/*.tmp-*
+
+# Local tools
+/tools/
+
+# Cache
+data/cache/
+public/cache/
+tools/__pycache__/
+
+# Logs
+*.log
+*.err
+config/discord.json
+build/upstream.dis 
+logs/ 

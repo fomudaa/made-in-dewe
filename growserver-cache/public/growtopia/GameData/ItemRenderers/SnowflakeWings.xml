@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ItemRenderer>
+	<Data>
+		<Sprite name="s_wings" fileName="game/player_cosmetics4.rttex" textureSize="32" frame="12,16"/>
+		<Animations>
+			<SpriteAnimation sprite="s_wings" name="a_wings" isLoop="true" animTime="800" autoPlay="true">
+				<Frame>12,16</Frame>
+				<Frame>13,16</Frame>
+				<Frame>14,16</Frame>
+				<Frame>15,16</Frame>
+			</SpriteAnimation>
+		</Animations>
+	</Data>
+	<RenderRules>
+		<RenderBackpack>
+			<SpriteRender name="s_wings" blend="PREMULTIPLIED_ALPHA" alignmentLeft="LEFT_CENTER" alignmentRight="RIGHT_CENTER" offset="0,-16"/>
+			<SpriteRender name="s_wings" blend="PREMULTIPLIED_ALPHA" alignmentLeft="RIGHT_CENTER" alignmentRight="LEFT_CENTER" offset="0,-16" flip="1,0"/>
+		</RenderBackpack>
+	</RenderRules>
+</ItemRenderer>

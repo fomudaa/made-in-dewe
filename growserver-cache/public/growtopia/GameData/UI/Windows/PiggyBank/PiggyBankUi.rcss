@@ -1,0 +1,116 @@
+.window {
+    width: 850dp;
+}
+
+#piggybankui-popup #window-title .title-icon 
+{
+    decorator: itemidimage(ITEM_ID_PIGGY_BANK_ICON);
+}
+
+#piggybankui-popup #banner
+{
+    decorator: image(piggy_bank_banner contain);
+    height: 200dp;
+    width: 100%;
+}
+
+/*--------------                   PROGRESS BARS                   --------------*/
+
+#piggybankui-popup #progress-holder
+{
+	width: 90%;
+	position: relative;
+	margin: 0dp auto;
+	height: 60dp;
+}
+
+#piggybankui-popup #progress-holder #progressBar 
+{ 
+	decorator: tiled-horizontal( piggybank-progress-l, piggybank-progress-c, piggybank-progress-r );
+	width: 100%;
+	height: 40dp;
+}
+
+#piggybankui-popup #progress-holder #progressBar fill 
+{
+	decorator: image(piggybank-progress-fill);
+	/* padding ensures that the decorator has a minimum width when the value is zero */
+	margin: 6dp 6dp 9dp 8dp;
+	padding-left: 1dp;
+}
+
+#piggybankui-popup .gem_with_text 
+{
+	display: flex;
+	flex-direction: column;
+	position: absolute;
+	transform: translate(-50%, -50%);
+	margin-top: 0dp;
+}
+
+#piggybankui-popup .gem_with_text .gems_icon
+{
+	width: 60dp;
+	height: 60dp;
+}
+
+#piggybankui-popup .gem_with_text .gems_text
+{
+	text-align: center;
+}
+
+#piggybankui-popup .gem_with_text#gem0 
+{
+	top: 50%;
+	left: 0%;
+}
+
+#piggybankui-popup .gem_with_text#gem0 .gems_icon
+{
+	decorator: image(yellow_gem);
+	margin-left: 15dp;
+}
+
+#piggybankui-popup .gem_with_text#gem1 
+{
+	top: 50%;
+	left: 50%;
+}
+
+#piggybankui-popup .gem_with_text#gem1 .gems_icon
+{
+	decorator: image(gems_cluster1);
+}
+
+#piggybankui-popup .gem_with_text#gem2 
+{
+	top: 50%;
+	left: 100%;
+}
+
+#piggybankui-popup .gem_with_text#gem2 .gems_icon
+{
+	decorator: image(gems_cluster2);
+}
+
+/*-------------------------------------------------------------------------------*/
+
+#piggybankui-popup #text-block 
+{
+	margin-top: 40dp;
+	line-height: 35dp;
+}
+
+#piggybankui-popup #button-container
+{
+	width: 100%;
+	margin-top: 20dp;
+}
+
+#piggybankui-popup #purchase-button
+{
+    margin-left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+	padding: 10dp;
+}

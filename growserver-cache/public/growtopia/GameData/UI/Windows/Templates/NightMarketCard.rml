@@ -1,0 +1,59 @@
+<!-- A single Night Market mystery card. Expects a "card" variable in scope (NightMarketCardModel),
+     e.g. from data-for="card : NightMarketModel.cards". Styles live in NightMarket/NightMarket.rcss. -->
+<template name="NightMarketCard">
+  <head>
+  </head>
+  <body>
+    <div class="night-market-card"
+         data-class-night-market-rarity-common="card.is_rarity_common"
+         data-class-night-market-rarity-uncommon="card.is_rarity_uncommon"
+         data-class-night-market-rarity-rare="card.is_rarity_rare"
+         data-class-night-market-rarity-epic="card.is_rarity_epic"
+         data-class-flipped="card.flipped"
+         data-class-flipping="card.flipping"
+         data-class-night-market-card-sold="card.purchased">
+      <div class="night-market-card-inner"
+           data-attr-card-index="card.index"
+           data-class-flipped="card.flipped"
+           data-class-flipping="card.flipping"
+           onclick="OnEvent(event, 'NightMarketUi.OnCardFlip')">
+        <div class="night-market-card-front">
+          <div class="night-market-card-face-inner">
+            <div class="night-market-card-question-icon" />
+          </div>
+          <div class="night-market-card-shine" />
+        </div>
+        <div class="night-market-card-back">
+          <div class="night-market-card-discount-badge" data-if="card.discount_percent_label != ''">
+            <span class="night-market-card-discount-badge-text" data-rml="card.discount_percent_label"/>
+          </div>
+          <div class="night-market-card-face-inner">
+            <!-- Holofoil overlay (see .night-market-card-holo in NightMarket.rcss). Must stay the FIRST
+                 child: elements paint in DOM order, so the item, name, discount and button draw over it
+                 and only the card body's background is affected. -->
+            <div class="night-market-card-holo">
+              <div class="night-market-card-holo-rainbow" />
+            </div>
+            <div class="night-market-card-item" data-style-decorator="'itemidimage(' + card.item.itemId + ')'" />
+            <div class="night-market-card-name" data-style-font-size="card.name_font_size + 'dp'" data-style-line-height="card.name_font_size + 'dp'" data-rml="ItemName(card.item.itemId)"/>
+            <div class="night-market-card-discount-wrapper" data-if="card.discount_label != ''">
+              <div class="night-market-card-discount" data-rml="card.discount_label">
+                <span class="image" data-if="card.currency_icon != 0" data-style-decorator="'itemidimage(' + card.currency_icon + ')'"/>
+                <span class="night-market-card-discounted-price" data-rml="card.discount_label"/>
+              </div>
+              <span class="night-market-card-discount-strike"/>
+            </div>
+            <div class="button buybutton button-green-color night-market-buybutton"
+                 data-attr-card-index="card.index"
+                 data-class-disabled="card.purchased"
+                 onclick="OnEvent(event, 'NightMarketUi.OnPurchase')">
+              <span class="image" data-if="card.currency_icon != 0 && card.purchased == false" data-style-decorator="'itemidimage(' + card.currency_icon + ')'"/>
+              <span class="night-market-card-price" data-if="card.purchased == false" data-rml="card.formatted_price"/>
+              <span class="night-market-card-price" data-if="card.purchased == true" data-rml="ToRMLText(Localize('[NIGHT_MARKET_CARD_SOLDOUT]'))"/>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</template>

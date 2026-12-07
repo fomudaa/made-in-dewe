@@ -1,0 +1,29 @@
+.window {
+    width: 850dp;
+}
+
+#stpatrick-piggybankui-popup #banner
+{
+    decorator: image(stpatrick_piggy_bank_banner contain);
+    height: 330dp;
+    width: 100%;
+}
+
+#stpatrick-piggybankui-popup #banner.full
+{
+    decorator: image(stpatrick_piggy_bank_banner_full contain);
+}
+
+#stpatrick-piggybankui-popup #button-container
+{
+	width: 100%;
+	margin-top: 20dp;
+}
+
+#stpatrick-piggybankui-popup #purchase-button
+{
+    margin-left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+	padding: 10dp;
+}

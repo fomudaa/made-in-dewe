@@ -1,0 +1,51 @@
+<rml>
+    <head>
+        <title>NightMarketConfirmUi</title>
+        <link type="text/template" href="../Base/BasePopup.rml" />
+        <link type="text/rcss" href="NightMarketConfirm.rcss" />
+    </head>
+    <!-- Purchase / re-roll confirmation, opened by NightMarketUiController as a separate popup on top
+         of NightMarket.rml. The BasePopup X button / back key fire 'dialog.OnCancel', which
+         NightMarketUiController forwards to this popup while it is open (see its OnClose).
+         NightMarketConfirmModel.mode: 1 = purchase of an item, 2 = re-roll. -->
+    <body template="BasePopup" class="show-scrollbar wondow-content-full wondow-content-horizontal">
+        <div data-model="NightMarketConfirmModel" id="night-market-confirm" class="font-content">
+            <div id="night-market-confirm-header">
+                <div class="night-market-confirm-sales-icon" data-if="NightMarketConfirmModel.mode == 2"></div>
+                <div class="night-market-confirm-item-icon" data-if="NightMarketConfirmModel.mode == 1" data-style-decorator="'itemidimage(' + NightMarketConfirmModel.item_id + ')'"></div>
+                <span class="night-market-confirm-title font-title" data-rml="ToRMLText(Localize('[NIGHT_MARKET_TITLE]'))" />
+            </div>
+
+            <div class="night-market-confirm-body" data-if="NightMarketConfirmModel.mode == 2">
+                <div class="night-market-confirm-text" data-rml="ToRMLText(Localize('[NIGHT_MARKET_REROLL_CONFIRM]'))" />
+            </div>
+
+            <div class="night-market-confirm-body" data-if="NightMarketConfirmModel.mode == 1">
+                <div class="night-market-confirm-row">
+                    <span class="night-market-confirm-label-green" data-rml="ToRMLText(Localize('[NIGHT_MARKET_CONFIRM_YOU_GET]'))" />
+                    <span class="night-market-confirm-text"> 1 {{ItemName(NightMarketConfirmModel.item_id)}}</span>
+                </div>
+                <div class="night-market-confirm-row">
+                    <span class="night-market-confirm-label-purple" data-rml="ToRMLText(Localize('[NIGHT_MARKET_CONFIRM_DESCRIPTION]'))" />
+                    <span class="night-market-confirm-text"> {{ItemDesc(NightMarketConfirmModel.item_id)}}</span>
+                </div>
+            </div>
+
+            <div id="night-market-confirm-footer" data-class-with-get-gems="NightMarketConfirmModel.needs_gems">
+                <div class="button button-green-color night-market-confirm-button"
+                     data-class-disabled="!NightMarketConfirmModel.can_afford"
+                     onclick="OnEvent(event, 'NightMarketConfirm.OnAccept')">
+                    <span class="image" data-if="NightMarketConfirmModel.currency_icon != 0" data-style-decorator="'itemidimage(' + NightMarketConfirmModel.currency_icon + ')'"/>
+                    <span class="night-market-confirm-price label" data-rml="NightMarketConfirmModel.price_text"/>
+                </div>
+                <!-- Shown next to the greyed-out purchase button when the player is short on gems. -->
+                <div class="button button-green-color night-market-confirm-button night-market-confirm-get-gems"
+                     data-if="NightMarketConfirmModel.needs_gems"
+                     onclick="OnEvent(event, 'NightMarketConfirm.OnGetGems')">
+                    <span class="image" data-if="NightMarketConfirmModel.currency_icon != 0" data-style-decorator="'itemidimage(' + NightMarketConfirmModel.currency_icon + ')'"/>
+                    <span class="night-market-confirm-price label" data-rml="ToRMLText(Localize('[NIGHT_MARKET_GET_GEMS]'))"/>
+                </div>
+            </div>
+        </div>
+    </body>
+</rml>

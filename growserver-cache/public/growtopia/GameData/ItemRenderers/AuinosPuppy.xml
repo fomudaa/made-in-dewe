@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ItemRenderer>
+	<Data>
+		<Sprite name="s_crown" fileName="game/player_cosmetics4.rttex" textureSize="32" frame="0,14"/>
+		<Sprite name="s_sparkle" textureSize="32" fileName="game/particles.rttex" frame="1,1"/>
+		<Sprite name="s_puppy" textureSize="32" fileName="game/pets/p_apuppy.rttex" frame="0,0"/>
+		<Animations>
+			<SpriteAnimation sprite="s_puppy" name="a_puppy_idle" animTime="600" playOnState="Motion.None" isLoop="true">
+				<Frame>0,0</Frame>
+				<Frame>1,0</Frame>
+				<Frame>2,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_puppy" name="a_puppy_move" animTime="300" playOnState="Motion.Horizontal" isLoop="true">
+				<Frame>3,0</Frame>
+				<Frame>4,0</Frame>
+				<Frame>5,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_puppy" name="a_puppy_jump" playOnState="Motion.Up">
+				<Frame>6,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_puppy" name="a_puppy_fall" playOnState="Motion.Down">
+				<Frame>7,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_puppy" name="a_puppy_punch" playOnState="Motion.Punch">
+				<Frame>0,1</Frame>
+			</SpriteAnimation>
+		</Animations>
+		<StateMachines>
+			<StateMachine name="Motion">
+				<States>
+					<State name="None" />
+					<State name="Up" />
+					<State name="Down" />
+					<State name="Horizontal" />
+					<State name="Punch" />
+				</States>
+				<Transitions>
+					<Transition to="None" from="Punch|Up|Down|Horizontal">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.length" operator="Less" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Up" from="Punch|None|Down|Horizontal">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.y" operator="Less">-0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Down" from="Punch|None|Up|Horizontal">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.y" operator="Greater">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Horizontal" from="Punch|None|Down|Up">
+						<Condition type="and">
+							<IsVariableFloat name="pet.velocity.x" operator="Greater" abs="true">0.1</IsVariableFloat>
+							<IsVariableFloat name="pet.velocity.y" operator="Less" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="Punch" from="None|Up|Down|Horizontal">
+						<Condition>
+							<IsAction>PUNCH</IsAction>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+		</StateMachines>
+		<ParticleSystems>
+			<ParticleSystem name="ps_sparkle" updateStage="AddClothingParticles">
+				<Emitter>
+					<Set name="infLifeTime">true</Set>
+					<Set name="infParticles">true</Set>
+					<Set name="particlesToEmit">1</Set>
+					<Set name="particlesPerEmission">1</Set>
+					<Set name="randomizeInterval">true</Set>
+					<Set name="intervalMin">0.3</Set>
+					<Set name="intervalMax">1.2</Set>
+					<Set name="offset">0,-32</Set>
+				</Emitter>
+				<Particle>
+					<Set name="sprite">s_sparkle</Set>
+					<Set name="blendingMode">ADDITIVE</Set>
+					<Set name="relativeToEmitter">true</Set>
+					<Set name="lifeTime">1</Set>
+					<Select name="initialRotationRate" input="randomNumber">
+						<Item>-180</Item>
+						<Item>180</Item>
+					</Select>
+					<Curve name="initialAlpha">
+						<KeyFrame>0, 0</KeyFrame>
+						<KeyFrame>0.3, 1</KeyFrame>
+						<KeyFrame>0.6, 1</KeyFrame>
+						<KeyFrame>1, 0</KeyFrame>
+					</Curve>
+					<Curve name="initialScale">
+						<KeyFrame>0, 0, 0</KeyFrame>
+						<KeyFrame>0.3, 0.5, 0.5</KeyFrame>
+						<KeyFrame>0.6, 0.5, 0.5</KeyFrame>
+						<KeyFrame>1, 0, 0</KeyFrame>
+					</Curve>
+					<Random name="offset" min="-10,-1" max="10,0"/>
+					<Set name="useGravity">true</Set>
+					<Set name="gravityVector">0,-10</Set>
+				</Particle>
+			</ParticleSystem>
+		</ParticleSystems>
+		<RenderOptions>
+			<Default>
+				<Set name="NeedRenderPet">true</Set>
+				<Set name="PetOffsetDuplication">-32,0</Set>
+				<Set name="UsePetForceFaceTime">false</Set>
+				<Set name="HideParticlesOnTransform">false</Set>
+				<Set name="IgnorePunchTypeCheck">false</Set>
+				<Set name="IgnorePunchTypeCheck">true</Set>
+			</Default>
+		</RenderOptions>
+	</Data>
+	<RenderRules>
+		<RenderHat>
+			<Translate>0,-16,0</Translate>
+			<SpriteRender name="s_crown" blend="PREMULTIPLIED_ALPHA" alignment="DOWN_CENTER"/>
+		</RenderHat>
+		<RenderPet>
+			<SpriteRender name="s_puppy" alignment="DOWN_CENTER"/>
+		</RenderPet>
+		<UpdatePet>
+			<ContextUpdate type="SetPetWalkRunJump">
+				<Set name="PetWalkRunJump.minSpeed">500</Set>
+				<Set name="PetWalkRunJump.distSpeedMult">10</Set>
+			</ContextUpdate>
+		</UpdatePet>
+	</RenderRules>
+</ItemRenderer>

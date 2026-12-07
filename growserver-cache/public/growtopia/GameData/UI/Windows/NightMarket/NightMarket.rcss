@@ -1,0 +1,729 @@
+.window {
+    min-height: 541dp;
+    min-width: 820dp;
+}
+    .window .bg {
+        overflow-y: visible;
+    }
+
+.window .window-close-button {
+        z-index: 4;
+    }
+
+#night-market {
+    width: 100%;
+    height: 100%;
+    display: block;
+    position: relative;
+}
+
+/* Gems / World Lock balance bars pinned to the top-right of the popup, styled after the
+   WorldUI gems panel (WorldUI.rcss #gems_panel). Display-only: no plus/buy button. The right
+   offset leaves room for the window close button that overhangs the top-right corner. */
+#night-market-currency-bars {
+    position: absolute;
+    top: -80dp;
+    right: 0dp;
+    z-index: 2;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
+.currency-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 150dp;
+    height: 34dp;
+    margin-left: 8dp;
+    background-color: rgba(65, 123, 150, 255);
+    box-shadow: #000a 0px 2px 2px;
+    border-radius: 6dp;
+}
+
+.currency-bar-left {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 41dp;
+    height: 100%;
+    background-color: rgba(116, 189, 212, 255);
+    border-top-left-radius: 6dp;
+    border-bottom-left-radius: 6dp;
+}
+
+.currency-bar-icon {
+    width: 32dp;
+    height: 32dp;
+}
+
+.currency-bar-icon.gems-icon {
+    decorator: image(interface/cash_icon_overlay.rttex);
+}
+
+.currency-bar-icon.wl-icon {
+    decorator: image(interface/large/gui_world_lock_icon.rttex);
+    transform: scale(1.5);
+}
+
+.currency-bar-value {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    font-size: 21dp;
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    color: #fff;
+    font-effect: shadow(2dp 2dp black);
+}
+
+@spritesheet nightmarket_ui_title_sprites {
+    src: interface\large\gui_sales_man_icon_beta.rttex;
+    resolution: 1x;
+    nightmarket_title_icon: 0px 0px 32px 32px;
+}
+
+#window-title .title-icon {
+    decorator: image(nightmarket_title_icon);
+}
+
+.popup-header-text {
+    margin-top: 0dp; /* Remove fixed margin */
+    text-align: left;
+    width: 98%; /* Make it take full width of its container */
+    min-width: 0; /* Allow it to shrink below content size */
+    display: inline-block; 
+    vertical-align: top;
+    line-height: 0.92; /* Reduces line height to 80% of font size */
+}
+
+#night-market-toolbar {
+    margin-top: 30dp; /* Remove fixed margin */
+    left: 4%; /* 100% - 4% - 4% = 92% width, centered on #night-market */
+    right: 4%;
+    bottom: 0;
+    height: 94dp;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    
+    background-color: rgba(0, 0, 0, 128);
+    border-radius: 16dp;
+}
+
+.night-market-reroll-button {
+    display: inline-block;
+    margin-left: 10dp; /* Remove fixed margin */
+    width: 51%;
+}
+
+.night-market-reroll-label {
+		font-size: 36dp;
+		padding: 0dp 12dp 0dp 0dp; /* padding-top, padding-right, padding-bottom, padding-left */
+}
+
+.night-market-countdown {
+    horizontal-align: left;
+    margin-left: 30dp; /* Remove fixed margin */
+    color: rgba(255, 255, 255, 255);
+    font-size: 40dp;
+}
+
+#night-market-body {
+    width: 100%;
+    height: 88%;
+    display: block;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+/* Per-card flex item wrapping the NightMarketCard template (Templates/NightMarketCard.rml);
+   it carries the data-for so the template itself can stay a plain single card. */
+.night-market-card-slot {
+    flex: 0 0 auto;
+}
+
+/* Single-line card row. display:grid is not used anywhere else in this codebase's RCSS.
+   flex-wrap: nowrap keeps every card on one row regardless of count (driven entirely by
+   data, NightMarketModel.cards); #night-market-body scrolls horizontally if the row is
+   wider than the popup. */
+.night-market-content {
+    overflow-x: auto;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+
+    width: max-content;
+    min-width: 100%;
+
+    justify-content: center;
+    gap: 5px;
+}
+
+/* Modal "waiting for server" overlay (NightMarket.rml). Covers the whole #night-market area
+   (position: relative) so every card / buy / reroll button beneath is unclickable until the
+   reroll or purchase result arrives and NightMarketModel.is_loading is cleared. */
+.loading-popup {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform: scale(1.06, 1.1);
+
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 140);
+    border-radius: 1dp;
+}
+
+.loading-popup.hidden {
+    display: none;
+}
+
+.loading-popup-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 96dp;
+    height: 96dp;
+    border-radius: 16dp;
+    background-color: rgba(60, 137, 166, 224);
+    border: 2dp rgb(136, 184, 203);
+}
+
+.loading-popup-box .loader {
+    transform: scale(1.5);
+}
+
+.night-market-title {
+    flex: 0 0 100%;
+    width: 100%;
+    text-align: center;
+    margin-bottom: 8dp;
+}
+
+.night-market-card {
+    width: 153dp;
+    margin: 4dp 6dp;
+    height: 220dp;
+    padding: 6dp;
+    border-radius: 16dp;
+    /* No solid border: the visible outline is the per-rarity gradient rim (this outer padding
+       plus the matching gradient outline on the flipping front/back faces below), not a white
+       stroke. */
+    border-width: 0dp;
+    text-align: center;
+    box-shadow: #000f 2dp 2dp 2dp 0px;
+}
+
+/* Purchased card: the whole card (rim, item, name, price/sold-out button) is greyed out, using the
+   same filter as .button.disabled in BaseStyles.rcss. Set via data-class-night-market-card-sold. */
+.night-market-card.night-market-card-sold {
+    filter: grayscale(1) opacity(1) brightness(1);
+}
+
+/* Per-rarity gradient fill on the card's own padding box. This is always-visible: it shows as
+   a thin rim through the 6dp padding in both card states, standing in for a "gradient border"
+   (RCSS border-color only accepts a solid color, never a gradient). It is deliberately NOT the
+   only place the gradient is painted -- see the front-face rules below -- so the card's dominant
+   color travels with the flip animation on the inner faces too. This outer div also carries its
+   own .flipped/.flipping classes (mirrored from .night-market-card-inner, see
+   Templates/NightMarketCard.rml) and its own flip transform below, so the rarity rim itself
+   animates in lockstep with the inner faces instead of sitting still while they flip around it. */
+.night-market-rarity-common {
+    decorator: linear-gradient(180deg, #F2DEBC 0%, #BCAC94 100%);
+}
+
+.night-market-rarity-uncommon {
+    decorator: linear-gradient(180deg, #FFE16D 0%, #D39601 100%);
+}
+
+.night-market-rarity-rare {
+    decorator: linear-gradient(180deg, #80BCC7 0%, #46A5AF 38%, #80BCC7 69%, #46A5AF 100%);
+}
+
+.night-market-rarity-epic {
+    decorator: linear-gradient(180deg, #E4B5FF 0%, #9664B3 42%, #E4B5FF 71%, #9664B3 100%);
+}
+
+/* Face-down (front) side gets its own copy of the same gradient, painted directly on the
+   animated .night-market-card-front element itself (mirroring how the face-up back side's
+   solid color below is painted directly on .night-market-card-back) so the card's dominant
+   color travels with the flip animation instead of being left behind on the static outer div. */
+.night-market-rarity-common .night-market-card-front {
+    decorator: linear-gradient(180deg, #F2DEBC 0%, #BCAC94 100%);
+}
+
+.night-market-rarity-uncommon .night-market-card-front {
+    decorator: linear-gradient(180deg, #FFE16D 0%, #D39601 100%);
+}
+
+.night-market-rarity-rare .night-market-card-front {
+    decorator: linear-gradient(180deg, #80BCC7 0%, #46A5AF 38%, #80BCC7 69%, #46A5AF 100%);
+}
+
+.night-market-rarity-epic .night-market-card-front {
+    decorator: linear-gradient(180deg, #E4B5FF 0%, #9664B3 42%, #E4B5FF 71%, #9664B3 100%);
+}
+
+/* Face-up (back) side gets the same per-rarity gradient as the front face/outer rim, painted
+   directly on .night-market-card-back so it travels with the flip animation too. */
+.night-market-rarity-common .night-market-card-back {
+    decorator: linear-gradient(180deg, #f5f3ef 0%, #BCAC94 38%, #8d7858 68%, #f5f3ef 100%);
+}
+
+.night-market-rarity-uncommon .night-market-card-back {
+    decorator: linear-gradient(180deg, #ffffff 0%, #D39601 100%);
+}
+
+.night-market-rarity-rare .night-market-card-back {
+    decorator: linear-gradient(180deg, #ffffff 0%, #46A5AF 38%, #80BCC7 69%, #46A5AF 100%);
+}
+
+.night-market-rarity-epic .night-market-card-back {
+    decorator: linear-gradient(180deg, #ffffff 0%, #9664B3 42%, #E4B5FF 71%, #9664B3 100%);
+}
+
+.night-market-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.night-market-card-front{
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 101%;
+    height: 101%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+ }
+ 
+.night-market-card-back {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* The front/back faces now act as the gradient OUTLINE layer: their per-rarity gradient
+   decorator (see rules above) is revealed as a rim through this padding, wrapping the solid
+   inner body painted on .night-market-card-face-inner. This gives each face the framed
+   "gradient outline around a solid body" look instead of a single flat gradient fill. */
+.night-market-card-front {
+    z-index: 2;
+    background-color: transparent;
+    border-radius: 16dp;
+    padding: 5dp;
+    margin-top: -4.5dp;
+    margin-left: -4.5dp;
+    overflow: hidden; /* keeps the shine sweep inside the rounded card face */
+}
+
+/* Light streak that periodically sweeps left-to-right across the face-down card. It's a soft
+   horizontal gradient band (bright core, transparent edges) skewed ~20deg so it reads as a
+   diagonal glint, translated across the face by card-shine and then parked off-screen for the
+   rest of the cycle (the 40%-100% hold) to leave a pause between sweeps. It sits above
+   .night-market-card-face-inner and ignores the mouse so clicks still reach the flip handler. */
+.night-market-card-shine {
+    position: absolute;
+    top: -10dp;
+    left: 0;
+    width: 70dp;
+    height: 120%;
+    z-index: 3;
+    pointer-events: none;
+    decorator: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 70) 30%, rgba(255, 255, 255, 130) 50%, rgba(255, 255, 255, 70) 70%, rgba(255, 255, 255, 0) 100%);
+    transform: translateX(-120dp) skewX(-20deg);
+    animation: 4.8s linear infinite card-shine;
+}
+
+@keyframes card-shine {
+    0% {
+        transform: translateX(-120dp) skewX(-20deg);
+    }
+
+    40% {
+        transform: translateX(220dp) skewX(-20deg);
+    }
+
+    100% {
+        transform: translateX(220dp) skewX(-20deg);
+    }
+}
+
+.night-market-card-back {
+    z-index: 1;
+    transform: scaleX(-1);
+    opacity: 1;
+    clip: always;
+    border-radius: 16dp;
+    padding: 5dp;
+    margin-top: -4.5dp;
+    margin-left: -4.5dp;
+}
+
+/* Holofoil effect on the face-up card body (the Pokemon "holo" look): only the back's
+   .night-market-card-face-inner, not the gradient rim around it. Two stacked layers sit above the
+   body content and ignore the mouse, so the buy button / item still receive clicks:
+   - .night-market-card-holo: fine, static diagonal foil lines (the etched foil texture);
+   - .night-market-card-holo-rainbow: an oversized, translucent rainbow band pattern that slides
+     back and forth behind the clipping parent, so the colors "scatter" across the card as if it
+     were being tilted under a light.
+   RmlUi has no blend modes, so this is plain low-alpha color over the card instead of a true
+   "color-dodge"; keep the alphas low or it washes the card out. The sweep only runs once the card
+   is flipped (nothing is animated on face-down cards) and is dropped on sold-out cards. */
+.night-market-card-holo {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    /* Above the face-inner's own solid background (a negative z-index hides it behind that), but
+       below the content, which is lifted to z-index 1 in the rule that follows. */
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 16dp;
+    decorator: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0) 0dp, rgba(255, 255, 255, 0) 3dp, rgba(255, 255, 255, 26) 3dp, rgba(255, 255, 255, 26) 4dp);
+}
+
+.night-market-card-holo-rainbow {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 460dp;
+    height: 100%;
+    pointer-events: none;
+    decorator: linear-gradient(115deg,
+        rgba(255, 70, 170, 0) 0%,
+        rgba(255, 70, 170, 70) 6%, rgba(255, 210, 70, 70) 12%, rgba(100, 255, 160, 70) 18%, rgba(70, 210, 255, 70) 24%, rgba(170, 120, 255, 70) 30%,
+        rgba(255, 70, 170, 0) 36%,
+        rgba(255, 70, 170, 0) 50%,
+        rgba(255, 70, 170, 70) 56%, rgba(255, 210, 70, 70) 62%, rgba(100, 255, 160, 70) 68%, rgba(70, 210, 255, 70) 74%, rgba(170, 120, 255, 70) 80%,
+        rgba(255, 70, 170, 0) 86%, rgba(255, 70, 170, 0) 100%);
+    transform: translateX(0dp);
+}
+
+/* Back-face content sits above the holofoil overlay so only the card body background is tinted.
+   Each is made a positioned element (relative = no layout change) with z-index 1: positioned
+   elements paint above non-positioned ones, so z-index alone wouldn't lift e.g. the plain buy
+   button over the (positioned) overlay. The item and discount wrapper are already positioned. */
+.night-market-card-back .night-market-card-item,
+.night-market-card-back .night-market-card-name,
+.night-market-card-back .night-market-card-discount-wrapper,
+.night-market-card-back .night-market-buybutton {
+    z-index: 1;
+}
+
+.night-market-card-back .night-market-card-name,
+.night-market-card-back .night-market-buybutton {
+    position: relative;
+}
+
+.night-market-card-inner.flipped .night-market-card-holo-rainbow {
+    animation: 6s ease-in-out infinite alternate card-holo-sweep;
+}
+
+@keyframes card-holo-sweep {
+    0% {
+        transform: translateX(0dp);
+    }
+
+    100% {
+        transform: translateX(-310dp);
+    }
+}
+
+.night-market-card-sold .night-market-card-holo {
+    display: none;
+}
+
+/* Solid inner body that sits inside the gradient outline on both faces. Fills the padding box
+   and re-establishes the flex centering the content relies on. The per-rarity solid colors
+   below use each rarity gradient's darker stop so the lighter gradient reads clearly as an
+   outline around it. */
+.night-market-card-face-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16dp;
+}
+
+/* Back face content (item icon + name + buy button) anchors from the top instead of being
+   centered as a group, so the buy button can be pinned to the bottom (via its auto top-margin
+   below) independently of how many lines the item name wraps to. Without this, a 2-line name
+   grows the centered group and drags the button down, so it lands at a different height than
+   on cards with a 1-line name. */
+.night-market-card-back .night-market-card-face-inner {
+    justify-content: flex-start;
+    position: relative;   /* containing block for the holofoil overlay */
+    /* no z-index here: it must not become a layer above the content */
+    overflow: hidden;     /* keeps the holofoil layers inside the rounded body */
+}
+
+.night-market-rarity-common .night-market-card-face-inner {
+    background-color: #BCAC94;
+}
+
+.night-market-rarity-uncommon .night-market-card-face-inner {
+    background-color: #D39601;
+}
+
+.night-market-rarity-rare .night-market-card-face-inner {
+    background-color: #46A5AF;
+}
+
+.night-market-rarity-epic .night-market-card-face-inner {
+    background-color: #9664B3;
+}
+
+.night-market-card-inner.flipped .night-market-card-front {
+    opacity: 0;
+    transform: scaleX(-1);
+    pointer-events: none;
+}
+
+.night-market-card-inner.flipped.flipping .night-market-card-front {
+    animation: 0.75s elastic-in-out card-flip-front;
+}
+
+@keyframes card-flip-front {
+    0% {
+        transform: scaleX(1);
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 1;
+    }
+
+    51% {
+        opacity: 0;
+    }
+
+    100% {
+        opacity: 0;
+        transform: scaleX(-1);
+    }
+}
+
+.night-market-card-inner.flipped .night-market-card-back {
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+.night-market-card-inner.flipped.flipping .night-market-card-back {
+
+}
+
+@keyframes card-flip-back {
+    0% {
+        transform: scaleX(-1);
+        opacity: 0;
+    }
+
+    50% {
+        opacity: 0;
+    }
+
+    51% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 1;
+        transform: scaleX(1);
+    }
+}
+
+/* Outer rarity rim's own flip pulse, synced to the same instant (50%) the inner front/back
+   faces swap via opacity above. Unlike the inner faces this never settles on a mirrored resting
+   transform (0% and 100% both scaleX(1)) -- it only squashes to an edge-on sliver and back --
+   because a persistent scaleX(-1) here would carry down to every child (icon/text) and mirror
+   them permanently. This can safely sit alongside data-class-* toggles (data-class-flipped/
+   data-class-flipping) on the same div because the outer div's class attribute is no longer
+   written via data-attr-class -- see Templates/NightMarketCard.rml. */
+.night-market-card.flipped.flipping {
+    animation: 0.75s elastic-in-out card-flip-outer;
+}
+
+@keyframes card-flip-outer {
+    0% {
+        transform: scaleX(1);
+    }
+
+    50% {
+        transform: scaleX(0);
+    }
+
+    100% {
+        transform: scaleX(1);
+    }
+}
+
+.night-market-card-question-icon {
+    width: 128dp;
+    height: 128dp;
+    decorator: image(interface/large/gui_card_back.rttex);
+}
+
+/* Frame borrowed from .item-button (AuctionBlockSetup.rcss) so the revealed item icon reads
+   as the same kind of item-slot chip used elsewhere in the UI, instead of a bare unframed icon. */
+.night-market-card-item {
+    position: relative;
+    width: 75dp;
+    height: 75dp;
+    padding: 0dp;
+    border: 5dp white;
+    border-radius: 16dp;
+    background-color: rgba(0, 0, 0, 128);
+    color: rgb(255, 255, 255);
+    margin-top: 12dp;
+}
+
+.night-market-card-item.hidden {
+    display: none;
+}
+
+.image {
+    display: inline-block; 
+    width: 24dp;
+    height: 24dp;
+    padding: 0dp;
+    transform: translateY(10%) translateX(-20%);
+}
+
+.night-market-card-name {
+
+    text-align: center;
+    vertical-align: center;
+	color: #fff;
+	font-family: Century Gothic;
+	white-space: wrap;
+	padding: 3dp 0dp 3dp 0dp;
+	width: 100%;
+	line-height: 18dp;
+	font-effect: shadow(1dp 1dp #000);
+	font-size: 20dp; /* default; NightMarketCard.rml overrides it per card (card.name_font_size) so long names shrink */
+	height: 55dp; /* hard cap -- the font size is chosen in NightMarketModel.cpp (ComputeNameFontSize) to fit */
+	max-height: 55dp; /* hard cap -- the font size is chosen in NightMarketModel.cpp (ComputeNameFontSize) to fit */
+}
+
+/* Discount starburst badge pinned to the top-right corner of the face-up (back) side. It lives
+   inside .night-market-card-back so it travels with the flip animation, and is kept hidden until
+   the card carries .flipped so it can never peek out on a face-down card. Kept inside the back
+   face's bounds because .night-market-card-back uses clip: always. Badge and text rotate 30deg
+   clockwise together. */
+.night-market-card-discount-badge {
+    display: none;
+    position: absolute;
+    top: -3dp;
+    right: -3dp;
+    width: 52dp;
+    height: 52dp;
+    z-index: 1;
+    decorator: image(interface/large/gui_discount_overlay.rttex);
+    transform: rotate(30deg);
+    text-align: center;
+    pointer-events: none;
+}
+
+.night-market-card-inner.flipped .night-market-card-discount-badge {
+    display: block;
+}
+
+.night-market-card-discount-badge-text {
+    display: block;
+    width: 100%;
+    line-height: 52dp;
+    color: #fff;
+    font-family: Century Gothic;
+    font-size: 16dp;
+    font-weight: bold;
+    white-space: nowrap;
+    font-effect: shadow(1dp 1dp #000);
+}
+
+.night-market-card-discount-wrapper {
+
+    height: 10%;
+    width: 75%;
+    margin:  62.5% auto;
+    position: absolute;
+}
+
+.night-market-card-discount {
+
+    width: 100%;
+    height: 100%;
+	display: inline-block;
+    position: relative;
+	text-align: center;
+	vertical-align: middle;
+	align-items: center;
+	justify-content: center;
+	font-size: 20dp;
+	font-effect: shadow(1dp 1dp #000);
+	color: rgba(128, 128, 128, 255);
+}
+
+.night-market-card-discount-strike {
+    position: absolute;
+    text-align: center;
+    top: 90%;
+    left: 15%;
+    width: 70%;
+    height: 2dp;
+    background-color: rgba(255, 0, 0, 255);
+}
+
+.night-market-card-price {
+	display: inline-block;
+	color: #fff;
+	font-family: Century Gothic;
+	text-align: left;
+	white-space: nowrap;
+	width: auto;
+    font-size: 24dp;
+	font-effect: shadow(1dp 1dp #000);
+}
+
+.night-market-card-discounted-price {
+	display: inline-block;
+	color: rgba(128, 128, 128, 255);
+	font-family: Century Gothic;
+	text-align: left;
+	white-space: nowrap;
+	font-effect: shadow(1dp 1dp #000);
+}
+
+.night-market-buybutton {
+    width: 75%;
+    margin-top: auto; /* pins the button to the bottom of .night-market-card-face-inner,
+                          regardless of whether night-market-card-name wraps to 1 or 2 lines */
+    margin-bottom: 12dp;
+	display: inline-block;
+    padding: 3dp 15dp 5dp 10dp; /* padding-top, padding-right, padding-bottom, padding-left */
+	text-align: center;
+	vertical-align: middle;
+	align-items: center;
+	justify-content: center;
+	sound-on-click: true;
+}

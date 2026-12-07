@@ -1,0 +1,15 @@
+{
+  "sourcePath": "C:\\Users\\User\\Downloads\\gt-localhost-main\\gt-localhost-snapshot\\tools\\gt-extracted\\items.dat",
+  "sourceVersion": 26,
+  "sourceTotalCount": 25792,
+  "officialRecordsExported": 16580,
+  "customRecordsDropped": 9212,
+  "outputBytes": 4429409,
+  "outputSha256": "1e2944351c3d7fbcfa1308b2c5fdd8c883160abc94cc90c902c26cc462c9546e",
+  "assetHashesAdapted": 1805,
+  "keptItemRenderers": 328,
+  "clearedItemRenderersCount": 0,
+  "clearedExtrasCount": 98,
+  "missingTexturesCount": 0,
+  "missingTexturesSample": []
+}

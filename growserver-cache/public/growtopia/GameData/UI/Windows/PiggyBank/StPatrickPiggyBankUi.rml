@@ -1,0 +1,34 @@
+<rml>
+  <head>
+    <title>DungeonStartUi</title>
+    <link type="text/template" href="../Base/BasePopup.rml" />
+    <link type="text/rcss" href="../Base/WindowTitle.rcss" />
+    <link type="text/rcss" href="StPatrickPiggyBankUi.rcss" />
+  </head>
+  <body template="BasePopup" class="show-scrollbar wondow-content-full wondow-content-horizontal">
+    <div data-model="StPatrickPiggyBankUiModel" id="stpatrick-piggybankui-popup" class="font-content">
+      <div>
+        <div id="window-title">
+          <div class="title-text font-title label">Lucky Hat</div>
+        </div>
+        
+        <div id="banner" data-class-full="StPatrickPiggyBankUiModel.CurrentCount >= StPatrickPiggyBankUiModel.TargetCount"/>
+
+        <p class="color_white font-contentnormal" data-rml="ToRMLText(StPatrickPiggyBankUiModel.IapDescription)"/>
+
+        <p class="color_white">Your reward: <span class="color_dreamsicle">{{IntToMoneyBillions(0, StPatrickPiggyBankUiModel.CurrentCount)}} / {{IntToMoneyBillions(0, StPatrickPiggyBankUiModel.TargetCount)}} </span> gems.</p>
+
+        <div id="button-container">
+          <div onclick="OnEvent(event, 'StPatrickPiggyBankUi.Purchase')"
+               id="purchase-button"
+               class="img-button button-green-color"
+               data-class-disabled="StPatrickPiggyBankUiModel.PurchaseDisabled">
+            <div class="label">
+              <span>Buy {{StPatrickPiggyBankUiModel.IapPrice}}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</rml>

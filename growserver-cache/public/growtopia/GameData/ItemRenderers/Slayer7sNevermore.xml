@@ -1,0 +1,277 @@
+<?xml version="1.0"?>
+<ItemRenderer>
+	<Data>
+		<Sprite name="s_Pet" fileName="game/pets/p_nevermore.rttex" textureSize="32" frame="3,0" />
+		<Sprite name="s_Birds" fileName="game/pets/p_nevermore.rttex" textureSize="32" frame="0,0" />
+		<Sprite name="s_Feathers" fileName="game/particles12.rttex" textureSize="32" frame="0,26" />
+		<Animations>
+			<SpriteAnimation name="a_feathers" sprite="s_Feathers">
+				<Frame>0,26</Frame>
+				<Frame>1,26</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation name="a_birds" sprite="s_Birds" animTime="600" isLoop="true">
+				<Frame>0,0</Frame>
+				<Frame>1,0</Frame>
+				<Frame>2,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation name="a_PetIdle" sprite="s_Pet" animTime="600" isLoop="true" playOnState="Pet.MovingPetIdle|Pet.StaticPetIdle">
+				<Frame>3,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation name="a_PetIdleBlink" sprite="s_Pet" animTime="600" isLoop="false" playOnState="Pet.MovingIdleBlink|Pet.StaticIdleBlink">
+				<Frame>3,0</Frame>
+				<Frame>4,0</Frame>
+				<Frame>5,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation name="a_PetStaticPunch" sprite="s_Pet" animTime="600" isLoop="true" playOnState="Pet.StaticPunch">
+				<Frame>3,1</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation name="a_PetMoving" sprite="s_Pet" animTime="600" isLoop="true" playOnState="Pet.Moving">
+				<Frame>0,0</Frame>
+				<Frame>1,0</Frame>
+				<Frame>2,0</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation name="a_PetMovingPunch" sprite="s_Pet" animTime="600" isLoop="true" playOnState="Pet.MovingPunch">
+				<Frame>0,1</Frame>
+				<Frame>1,1</Frame>
+				<Frame>2,1</Frame>
+			</SpriteAnimation>
+		</Animations>
+		<StateMachines>
+			<StateMachine name="Pet">
+				<States start="StaticPetIdle">
+					<State name="StaticPetIdle" />
+					<State name="MovingPetIdle" />
+					<State name="Moving" />
+					<State name="MovingPunch"/>
+					<State name="StaticPunch"/>
+					<State name="StaticIdleBlink"/>
+					<State name="MovingIdleBlink"/>
+				</States>
+				<Transitions>
+					<Transition to="StaticPetIdle" from="MovingPetIdle|Moving|MovingPunch|StaticPunch|StaticIdleBlink|MovingIdleBlink">
+						<Condition type="and">
+							<SubCondition type="or">
+								<IsVariableBool name="isMannequin">true</IsVariableBool>
+								<SubCondition type="and">
+									<IsAction operatorType="NotEqual">PUNCH</IsAction>
+									<ItemHasTag>STATIC_PET</ItemHasTag>
+								</SubCondition>
+							</SubCondition>
+							<IsAnimationFinished>a_PetIdleBlink</IsAnimationFinished>
+						</Condition>
+					</Transition>
+					<Transition to="StaticIdleBlink" from="StaticPetIdle">
+						<Condition type="and">
+							<CheckRandomRangeNumber EndNumber="100">0</CheckRandomRangeNumber>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+						</Condition>
+					</Transition>
+					<Transition to="MovingIdleBlink" from="MovingPetIdle">
+						<Condition type="and">
+							<CheckRandomRangeNumber EndNumber="100">0</CheckRandomRangeNumber>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsVariableFloat name="pet.velocity.length" operator="Less" abs="true">0.1</IsVariableFloat>
+						</Condition>
+					</Transition>
+					<Transition to="StaticPunch" from="StaticPetIdle|MovingPetIdle|Moving|MovingPunch|StaticIdleBlink|MovingIdleBlink">
+						<Condition type="and">
+							<ItemHasTag>STATIC_PET</ItemHasTag>
+							<IsAction operatorType="Equal">PUNCH</IsAction>
+							<IsVariableBool name="isMannequin">false</IsVariableBool>
+						</Condition>
+					</Transition>
+					<Transition to="MovingPetIdle" from="StaticPetIdle|Moving|MovingPunch|StaticPunch|StaticIdleBlink|MovingIdleBlink">
+						<Condition type="and">
+							<ItemHasTag operatorType="NotEqual">STATIC_PET</ItemHasTag>
+							<IsVariableFloat name="pet.velocity.length" operator="Less" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsVariableBool name="isMannequin">false</IsVariableBool>
+							<IsAnimationFinished>a_PetIdleBlink</IsAnimationFinished>
+						</Condition>
+					</Transition>
+					<Transition to="Moving" from="StaticPetIdle|MovingPetIdle|MovingPunch|StaticPunch|StaticIdleBlink|MovingIdleBlink">
+						<Condition type="and">
+							<ItemHasTag operatorType="NotEqual">STATIC_PET</ItemHasTag>
+							<IsVariableFloat name="pet.velocity.length" operator="Greater" abs="true">0.1</IsVariableFloat>
+							<IsAction operatorType="NotEqual">PUNCH</IsAction>
+							<IsVariableBool name="isMannequin">false</IsVariableBool>
+						</Condition>
+					</Transition>
+					<Transition to="MovingPunch" from="StaticPetIdle|MovingPetIdle|Moving|StaticPunch|StaticIdleBlink|MovingIdleBlink">
+						<Condition type="and">
+							<ItemHasTag operatorType="NotEqual">STATIC_PET</ItemHasTag>
+							<IsAction operatorType="Equal">PUNCH</IsAction>
+							<IsVariableBool name="isMannequin">false</IsVariableBool>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+		</StateMachines>
+		<RenderOptions>
+			<Default>
+				<Set name="NeedRenderPet">true</Set>
+				<Set name="PetOffsetDuplication">-20,0</Set>
+				<Set name="UsePetForceFaceTime">false</Set>
+				<Set name="IgnorePunchTypeCheck">true</Set>
+				<Set name="IncludeAllActions">true</Set>
+				<Set name="OnEquipTag">STATIC_PET</Set>
+				<Set name="UserNameOffset">8</Set>
+				<Set name="HideAvatarOnDeath">true</Set>
+				<Set name="HasDeathParticles">true</Set>
+				<Set name="IgnorePunchTypeDamagedTileCheck">true</Set>
+			</Default>
+		</RenderOptions>
+		<ParticleSystems>
+			<ParticleSystem name="ps_deathTrail" updateStage="OnKilled" secondary="ps_feather">
+				<Emitter>
+					<Set name="lifeTime">2.1</Set>
+					<Set name="particlesPerEmission">1</Set>
+					<Set name="particlesToEmit">1</Set>
+					<Set name="offset">0,-32</Set>
+				</Emitter>
+				<Particle>
+					<Set name="sprite">s_Feathers</Set>
+					<Set name="blendingMode">PREMULTIPLIED_ALPHA</Set>
+					<Set name="lifeTime">2</Set>
+					<Set name="targetPos" source="Player.GetRespawnPos"/>
+					<VectorTo name="initialVelocity" source="targetPos" duration="lifeTime" x="1"/>
+					<Set name="initialAlpha">0</Set>
+				</Particle>
+			</ParticleSystem>
+			<ParticleSystem name="ps_feather">
+				<Emitter>
+					<Set name="lifeTime">2.1</Set>
+					<Set name="emissionInterval">0.1</Set>
+					<Set name="particlesPerEmission">1</Set>
+					<Set name="infParticles">true</Set>
+					<Set name="useCharacterPos">true</Set>
+				</Emitter>
+				<Particle randomSpriteFrame="true">
+					<Set name="sprite">s_Feathers</Set>
+					<Set name="blendingMode">PREMULTIPLIED_ALPHA</Set>
+					<Set name="initialAlpha">1</Set>
+					<Set name="initalRGB">1, 1, 1</Set>
+					<Set name="finalAlpha">0</Set>
+					<Set name="interpolateAlpha">true</Set>
+					<Set name="useGravity">true</Set>
+					<Set name="lifeTime">1.2</Set>
+					<Curve name="initialVelocity">
+						<KeyFrame>0.2, -20, 0</KeyFrame>
+						<KeyFrame>0.4, 50, 0</KeyFrame>
+						<KeyFrame>0.6, -50, 0</KeyFrame>
+						<KeyFrame>0.8, 50, 0</KeyFrame>
+						<KeyFrame>1, 0, 0</KeyFrame>
+					</Curve>
+					<Curve name="initialAngle">
+						<KeyFrame>0, 0</KeyFrame>
+						<KeyFrame>0.2, -30</KeyFrame>
+						<KeyFrame>0.4, 30</KeyFrame>
+						<KeyFrame>0.6, -30</KeyFrame>
+						<KeyFrame>0.8, 30</KeyFrame>
+					</Curve>
+					<Set name="gravityVector">0, 30</Set>
+					<Set name="flipX">false</Set>
+					<Random name="offset" min="-16,-16" max="16,16"/>
+					<Random name="initialScale" min="0.5" max="1"/>
+				</Particle>
+			</ParticleSystem>
+			<ParticleSystem name="ps_explosionRight" updateStage="OnKilled">
+				<Emitter>
+					<Random name="particlesPerEmission" min="4" max="6"/>
+					<Set name="useCharacterPos">true</Set>
+				</Emitter>
+				<Particle>
+					<Set name="sprite">s_Birds</Set>
+					<Curve name="initialAlpha">
+						<KeyFrame>0, 1</KeyFrame>
+						<KeyFrame>0.75, 1</KeyFrame>
+						<KeyFrame>1, 0</KeyFrame>
+					</Curve>
+					<RandomRadial name="initialVelocity" angleRange="70,-70" radiusRange="100,150"/>
+					<Set name="rotateWithVelocity">true</Set>
+					<Random name="initialScale" min="0.75" max="1.25"/>
+					<Random name="lifeTime" min="0.75" max="1.5"/>
+				</Particle>
+			</ParticleSystem>
+			<ParticleSystem name="ps_explosionLeft" updateStage="OnKilled">
+				<Emitter>
+					<Random name="particlesPerEmission" min="4" max="6"/>
+					<Set name="useCharacterPos">true</Set>
+				</Emitter>
+				<Particle>
+					<Set name="sprite">s_Birds</Set>
+					<Curve name="initialAlpha">
+						<KeyFrame>0, 1</KeyFrame>
+						<KeyFrame>0.75, 1</KeyFrame>
+						<KeyFrame>1, 0</KeyFrame>
+					</Curve>
+					<RandomRadial name="initialVelocity" angleRange="110,250" radiusRange="100,150"/>
+					<Set name="rotateWithVelocity">true</Set>
+					<Set name="flipY">true</Set>
+					<Random name="initialScale" min="0.75" max="1.25"/>
+					<Random name="lifeTime" min="0.75" max="1.5"/>
+				</Particle>
+			</ParticleSystem>
+		</ParticleSystems>
+		<VariableMap>
+			<Set name="Player.GetRespawnPos">0,0</Set>
+		</VariableMap>
+		<TileStampData>
+			<Set name="RenderObjectName">Slayer7sNevermoreTileStamp</Set>
+			<Set name="RenderDefaultCracks">true</Set>
+			<Sprites>
+				<Sprite fname="game/particles12.rttex" scale="1.3,1">
+					<Animation animTime="100">
+						<Frame>2,26</Frame>
+						<Frame>3,26</Frame>
+						<Frame>4,26</Frame>
+						<Frame>5,26</Frame>
+					</Animation>
+				</Sprite>
+				<Sprite fname="game/particles12.rttex" scale="1.3,1">
+					<Animation animTime="100">
+						<Frame>6,26</Frame>
+						<Frame>7,26</Frame>
+						<Frame>8,26</Frame>
+						<Frame>9,26</Frame>
+					</Animation>
+				</Sprite>
+				<Sprite fname="game/particles12.rttex" scale="1.3,1">
+					<Animation animTime="100">
+						<Frame>10,26</Frame>
+						<Frame>11,26</Frame>
+						<Frame>12,26</Frame>
+						<Frame>13,26</Frame>
+					</Animation>
+				</Sprite>
+				<Sprite fname="game/particles12.rttex" scale="1.3,1">
+					<Animation animTime="100">
+						<Frame>14,26</Frame>
+						<Frame>15,26</Frame>
+						<Frame>16,26</Frame>
+						<Frame>17,26</Frame>
+					</Animation>
+				</Sprite>
+			</Sprites>
+		</TileStampData>
+	</Data>
+	<RenderRules>
+		<RenderPet>
+			<SpriteRender name="s_Pet" offset="0,-6" onState="Pet.Moving|Pet.MovingIdleBlink|Pet.MovingPetIdle|Pet.MovingPunch"/>
+		</RenderPet>
+		<UpdatePet>
+			<ContextUpdate type="SetPetFlySit" onState="Pet.Moving|Pet.MovingPetIdle|Pet.MovingPunch">
+				<Set name="PetFlySit.speed">100</Set>
+				<Set name="PetFlySit.offset">3,-30</Set>
+				<Set name="PetFlySit.flyTime">2</Set>
+			</ContextUpdate>
+		</UpdatePet>
+		<RenderChestItem>
+			<SpriteRender name="s_Pet" onState="Pet.StaticIdleBlink|Pet.StaticPetIdle|Pet.StaticPunch" offset="3,-20" alignment="DOWN_CENTER"/>
+		</RenderChestItem>
+		<OnRespawned>
+			<ParticleSystemUpdate name="ps_explosionLeft"/>
+			<ParticleSystemUpdate name="ps_explosionRight"/>
+		</OnRespawned>
+	</RenderRules>
+</ItemRenderer>

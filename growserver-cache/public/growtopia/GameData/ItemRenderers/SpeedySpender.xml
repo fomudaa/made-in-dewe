@@ -1,0 +1,55 @@
+<?xml version="1.0"?>
+<ItemRenderer item="ITEM_ID_PARTY_WAGON">
+	<Data>
+		<Sprite name="s_carFront" fileName="game/particles_large19.rttex" textureSize="64" frame="0,3" />
+		<RenderOptions>
+			<Default>
+				<Set name="PlayDefaultPunchAudio">true</Set>
+				<Set name="ClothingOffsetFromShoes">-8</Set>
+				<Set name="UserNameOffset">3</Set>
+				<Set name="RenderShoesWithMermaidTail">true</Set>
+				<Set name="ShoesHidesBodyLegs">true</Set>
+				<Set name="ShoesShouldIgnoreRaptorLegsOffset">true</Set>
+				<Set name="IsToRenderPants">false</Set>
+				<Set name="IsRidingBird">true</Set>
+				<Set name="IsCar">true</Set>
+			</Default>
+		</RenderOptions>
+		<StateMachines>
+			<StateMachine name="Motion">
+				<States>
+					<State name="Idle" />
+					<State name="Moving" />
+				</States>
+				<Transitions>
+					<Transition to="Idle" from="Moving">
+						<Condition type="and">
+							<IsVariableFloat name="speed.length" operator="Less" abs="true">0.1</IsVariableFloat>
+						</Condition>
+					</Transition>
+					<Transition to="Moving" from="Idle">
+						<Condition type="and">
+							<IsVariableFloat name="speed.length" operator="Greater" abs="true">0.1</IsVariableFloat>
+						</Condition>
+					</Transition>
+				</Transitions>
+			</StateMachine>
+		</StateMachines>
+		<Animations>
+			<SpriteAnimation sprite="s_carFront" name="a_idle" playOnState="Motion.Idle">
+				<Frame>0,3</Frame>
+			</SpriteAnimation>
+			<SpriteAnimation sprite="s_carFront" name="a_move" isLoop="true" animTime="800" playOnState="Motion.Moving">
+				<Frame>0,3</Frame>
+				<Frame>1,3</Frame>
+				<Frame>2,3</Frame>
+				<Frame>3,3</Frame>
+			</SpriteAnimation>
+		</Animations>
+	</Data>
+	<RenderRules>
+		<RenderShoes>
+			<SpriteRender name="s_carFront" offset="0,11" alignment="DOWN_CENTER" blend="PREMULTIPLIED_ALPHA" />
+		</RenderShoes>
+	</RenderRules>
+</ItemRenderer>

@@ -1,0 +1,57 @@
+<rml>
+  <head>
+    <title>DungeonStartUi</title>
+    <link type="text/template" href="../Base/BasePopup.rml" />
+    <link type="text/rcss" href="../Base/WindowTitle.rcss" />
+    <link type="text/rcss" href="PiggyBankUi.rcss" />
+  </head>
+  <body template="BasePopup" class="show-scrollbar wondow-content-full wondow-content-horizontal">
+    <div data-model="PiggyBankUiModel" id="piggybankui-popup" class="font-content">
+      <div>
+        <div id="window-title">
+          <div class="title-icon"/>
+          <div class="title-text font-title label">Piggy Bank</div>
+        </div>
+        <div id="banner"/>
+        
+        <p class="color_dreamsicle">You have banked: {{IntToMoneyBillions(0, PiggyBankUiModel.CurrentCount)}} / {{IntToMoneyBillions(0, PiggyBankUiModel.TargetCount)}} Gems.</p>
+
+        <div id="progress-holder">
+          <progress id="progressBar" data-attr-value="PiggyBankUiModel.CurrentCount" data-attr-max="PiggyBankUiModel.TargetCount">
+          </progress>
+          <div class="gem_with_text" id="gem0">
+            <span class="gems_icon"/>
+            <span class="gems_text">0</span>
+          </div>
+          <div class="gem_with_text" id="gem1">
+            <span class="gems_icon"/>
+            <span class="gems_text">{{NumberToShortForm(PiggyBankUiModel.TargetCount / 2)}}</span>
+          </div>
+          <div class="gem_with_text" id="gem2">
+            <span class="gems_icon"/>
+            <span class="gems_text">{{NumberToShortForm(PiggyBankUiModel.TargetCount)}}</span>
+          </div>
+        </div>
+
+        <div id="text-block">
+          <div class="color_dreamsicle">{{PiggyBankUiModel.IapDescription}}</div>
+          <div data-for="extra : PiggyBankUiModel.ExtraTriggers"
+               class="color_dreamsicle">
+            {{extra}}
+          </div>
+        </div>
+
+        <div id="button-container">
+          <div onclick="OnEvent(event, 'PiggyBankUi.Purchase')"
+               id="purchase-button"
+               class="img-button button-green-color"
+               data-class-disabled="PiggyBankUiModel.PurchaseDisabled">
+            <div class="label">
+              <span>Buy {{PiggyBankUiModel.IapPrice}}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</rml>
