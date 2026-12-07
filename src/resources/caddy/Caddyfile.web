@@ -1,0 +1,60 @@
+# Optional single-domain HTTPS/WSS reverse proxy snippet for the GrowServer web client.
+# Keep existing native Caddyfile / Caddyfile.dev untouched for APK/PC clients.
+#
+# Usage:
+#   1. Replace `play.growserver.test` with your real domain (and remove `tls internal`
+#      for automatic Let's Encrypt certificates in production).
+#   2. Start GrowServer with `WEB_CLIENT=1` (listens on port 17903 by default).
+#   3. Import this snippet from your main Caddyfile or run `caddy run --config Caddyfile.web`.
+
+play.growserver.test {
+	log {
+		output stdout
+		format console
+	}
+
+	# Remove `tls internal` when deploying with a public domain.
+	tls internal
+
+	encode zstd gzip
+
+	# Binary WebSocket game gateway (WSS -> WS on same origin, no CORS issues).
+	handle /ws {
+		reverse_proxy localhost:17903 {
+			header_up Host {http.request.host}
+			header_up X-Real-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+
+	# Browser JSON auth & server metadata API.
+	handle /api/web/* {
+		reverse_proxy localhost:17903 {
+			header_up Host {http.request.host}
+			header_up X-Real-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+
+	# Versioned items.dat & growserver-cache static game assets (long-lived caching).
+	handle /cdn/* {
+		reverse_proxy localhost:17903 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+
+	# Built static Vite SPA (served by GrowServer from web/dist).
+	handle {
+		reverse_proxy localhost:17903 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+}
+
+http://play.growserver.test {
+	redir https://play.growserver.test{uri} permanent
+}

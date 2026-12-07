@@ -181,7 +181,8 @@ export function createLoginData(_token: string, loginData: string, type: LOGIN_T
     token,
     url: "",
     accountType: "growtopia",
-    accountAge: 25,
+    // matches the checktoken response (2 = normal adult account, required for chat)
+    accountAge: 2,
   });
 }
 

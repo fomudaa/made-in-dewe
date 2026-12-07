@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { readFile, stat } from "fs/promises";
 import { join, extname, dirname, resolve } from "path";
-import { CDN } from "../constants";
+import { CDN, isWebClientEnabled, WEB } from "../constants";
 import { logger } from "../utils/logger";
 import { serverConfig } from "../configs/server-config";
 
@@ -77,6 +77,7 @@ export async function createCdnServer(): Promise<void> {
     const possibleBaseDirs = [
       join(process.cwd(), "resources", "cdn-static"),
       join(dirname(process.execPath), "resources", "cdn-static"),
+      ...(isWebClientEnabled() ? [resolve(WEB.CDN_CACHE_DIR)] : []),
     ];
 
     for (const baseDir of possibleBaseDirs) {

@@ -1,7 +1,8 @@
-import { readFile, writeFile, mkdir, access } from "fs/promises";
+import { readFile, writeFile, mkdir, access, copyFile } from "fs/promises";
 import { constants } from "fs";
 import { join, dirname } from "path";
 import { ItemsDat } from "grow-items";
+import { isWebClientEnabled, WEB } from "../../constants";
 import { logger } from "../../utils/logger";
 import { protonSDKHash } from "../../utils/proton";
 import { deflate, deflateSync } from "zlib";
@@ -135,8 +136,100 @@ async function resolveItemsDatPath(): Promise<string> {
   }
 
   const targetCachePath = join(".cache", "items.dat");
+  const localArchiveCandidates = [
+    join("itemsdat-archive", "items-v5.62.dat"),
+    join(process.cwd(), "itemsdat-archive", "items-v5.62.dat"),
+  ];
+  for (const archivePath of localArchiveCandidates) {
+    if (await fileExists(archivePath)) {
+      await mkdir(dirname(targetCachePath), { recursive: true });
+      await copyFile(archivePath, targetCachePath);
+      logger.info({ source: archivePath, destination: targetCachePath }, "copied items.dat from local archive");
+      return targetCachePath;
+    }
+  }
+
   await downloadLatestItemsDat(targetCachePath);
   return targetCachePath;
+}
+
+/**
+ * Checks item texture and extraFile references against the local asset cache directory.
+ * Logs any missing files explicitly without creating fake/placeholder assets.
+ */
+export async function auditItemAssets(
+  cacheDir: string = WEB.CDN_CACHE_DIR,
+  customDir: string = join(process.cwd(), "resources", "cdn-static"),
+): Promise<{
+  texturesChecked: number;
+  missingTextures: string[];
+  extraFilesChecked: number;
+  oggFallbacks: number;
+  missingExtraFiles: string[];
+}> {
+  if (!items?.meta?.items) {
+    return { texturesChecked: 0, missingTextures: [], extraFilesChecked: 0, oggFallbacks: 0, missingExtraFiles: [] };
+  }
+
+  const textures = new Set<string>();
+  const extraFiles = new Set<string>();
+  for (const item of items.meta.items.values()) {
+    if (item.texture) textures.add(item.texture);
+    if (item.extraFile) extraFiles.add(item.extraFile);
+  }
+
+  const missingTextures: string[] = [];
+  for (const tex of textures) {
+    const exists =
+      (await fileExists(join(customDir, tex))) ||
+      (await fileExists(join(cacheDir, "game", tex))) ||
+      (await fileExists(join(cacheDir, tex)));
+    if (!exists) {
+      missingTextures.push(tex);
+    }
+  }
+
+  let oggFallbacks = 0;
+  const missingExtraFiles: string[] = [];
+  for (const extra of extraFiles) {
+    if ((await fileExists(join(customDir, extra))) || (await fileExists(join(cacheDir, extra)))) continue;
+    if (extra.startsWith("audio/mp3/") && extra.endsWith(".mp3")) {
+      const oggCandidate = `audio/ogg/${extra.slice("audio/mp3/".length, -4)}.ogg`;
+      if (await fileExists(join(cacheDir, oggCandidate))) {
+        oggFallbacks++;
+        continue;
+      }
+    }
+    missingExtraFiles.push(extra);
+  }
+
+  if (missingTextures.length > 0 || missingExtraFiles.length > 0) {
+    logger.warn(
+      {
+        texturesChecked: textures.size,
+        missingTexturesCount: missingTextures.length,
+        missingTextures,
+        extraFilesChecked: extraFiles.size,
+        oggFallbacks,
+        missingExtraFilesCount: missingExtraFiles.length,
+        missingExtraFiles,
+      },
+      "item asset audit completed with missing files",
+    );
+  } else {
+    logger.info(
+      { texturesChecked: textures.size, extraFilesChecked: extraFiles.size, oggFallbacks },
+      "item asset audit passed with all assets present",
+    );
+  }
+
+  return {
+    texturesChecked: textures.size,
+    missingTextures,
+    extraFilesChecked: extraFiles.size,
+    oggFallbacks,
+    missingExtraFiles,
+  };
 }
 
 export function compress(buf: Buffer): Buffer {
@@ -228,6 +321,10 @@ export async function initItems(): Promise<void> {
     itemsModifiedHash = protonSDKHash(Array.from(itemsModifiedRaw));
 
     logger.info({ itemsHash, playerTributeHash, itemsModifiedHash }, "items.dat & player-tribute.dat loaded successfully");
+
+    if (isWebClientEnabled() && (await fileExists(WEB.CDN_CACHE_DIR))) {
+      await auditItemAssets(WEB.CDN_CACHE_DIR);
+    }
   } catch (err) {
     logger.error({ err }, "failed to load items.dat & player-tribute.dat");
     throw err;

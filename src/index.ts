@@ -4,6 +4,7 @@ import { startGameServer, shutdownGameServer } from "./game";
 import { createHonoServer } from "./services/https-server";
 import { createLoginServer } from "./services/login-server";
 import { createCdnServer } from "./services/cdn-server";
+import { createWebApiApp } from "./services/web-api";
 import { getActiveWebSocketGateway, startWebSocketGateway } from "./services/ws-gateway";
 import { logger } from "./utils/logger";
 import { loadServerConfig } from "./configs/server-config";
@@ -106,7 +107,8 @@ async function startServer(): Promise<void> {
     await startGameServer();
 
     if (isWebClientEnabled()) {
-      startWebSocketGateway();
+      const webApi = createWebApiApp();
+      startWebSocketGateway({ httpHandler: webApi.fetch });
     }
 
     logger.info("server ready to use");
