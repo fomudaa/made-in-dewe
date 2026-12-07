@@ -25,9 +25,63 @@ import {
 
 type TankHandler = (player: Player, tank: GameUpdatePacket, world: World) => Promise<void> | void;
 
-/** Player movement and punch/build input. */
+interface MovementAnchor {
+  x: number;
+  y: number;
+  at: number;
+}
+
+const movementAnchors = new WeakMap<Player, MovementAnchor>();
+const MAX_SPEED_PX_PER_SEC = 1050;
+const TELEPORT_GRACE_PX = 256;
+const DEFAULT_REACH_SLACK_TILES = 3.5;
+const MAX_COLLECT_DISTANCE_PX = 224;
+
+/** Player movement and punch/build input with bounds and teleport sanity checks. */
 function State(player: Player, tank: GameUpdatePacket, world: World): void {
   const data = tank.data;
+  if (
+    !Number.isFinite(data.posX) ||
+    !Number.isFinite(data.posY) ||
+    !Number.isFinite(data.speedX) ||
+    !Number.isFinite(data.speedY)
+  ) {
+    return;
+  }
+
+  if (typeof world.width === "number" && typeof world.height === "number") {
+    const maxPxX = world.width * 32;
+    const maxPxY = world.height * 32;
+    if (data.posX < -32 || data.posY < -32 || data.posX > maxPxX + 32 || data.posY > maxPxY + 32) {
+      logger.warn({ id: player.id, posX: data.posX, posY: data.posY }, "rejected out-of-bounds movement packet");
+      player.variants?.sendOnSetPos(player.netID, player.state.x, player.state.y);
+      return;
+    }
+  }
+
+  if (!player.isDeveloper) {
+    const now = Date.now();
+    const prev = movementAnchors.get(player);
+    // Reset anchor if the server relocated the player (enterWorld, respawn, door warp, /tp).
+    const serverMoved =
+      !prev || Math.abs(player.state.x - prev.x) > 1 || Math.abs(player.state.y - prev.y) > 1;
+    const anchorX = serverMoved ? player.state.x : prev.x;
+    const anchorY = serverMoved ? player.state.y : prev.y;
+    const elapsedSec = serverMoved ? 0.25 : Math.max(0.016, Math.min(2, (now - prev.at) / 1000));
+    const maxStep = elapsedSec * MAX_SPEED_PX_PER_SEC + TELEPORT_GRACE_PX;
+    const stepDist = Math.hypot(data.posX - anchorX, data.posY - anchorY);
+
+    if (stepDist > maxStep) {
+      logger.warn(
+        { id: player.id, name: player.tankIDName, stepDist: Math.round(stepDist), maxStep: Math.round(maxStep) },
+        "rejected improbable movement jump",
+      );
+      player.variants?.sendOnSetPos(player.netID, player.state.x, player.state.y);
+      return;
+    }
+    movementAnchors.set(player, { x: data.posX, y: data.posY, at: now });
+  }
+
   data.netID = player.netID;
 
   player.state.x = data.posX;
@@ -85,11 +139,37 @@ async function raymanPunch(player: Player, world: World, data: GameUpdatePacket[
   }
 }
 
+/** Checks whether `(tileX, tileY)` is within the player's authoritative tile reach (with latency slack). */
+function isWithinTileReach(player: Player, tileX: number, tileY: number, isPunch: boolean): boolean {
+  if (player.isDeveloper) return true;
+  const stats = player.characterStats;
+  const rawStat = isPunch ? (stats?.punchRange ?? 128) : (stats?.buildRange ?? 128);
+  const baseTiles = Math.max(2, rawStat >= 128 ? rawStat - 125 : 3);
+  const maxTiles = baseTiles + DEFAULT_REACH_SLACK_TILES;
+  const playerTx = (player.state.x + 10) / 32;
+  const playerTy = (player.state.y + 15) / 32;
+  return Math.hypot(tileX + 0.5 - playerTx, tileY + 0.5 - playerTy) <= maxTiles;
+}
+
 /** Punch, wrench or place on a tile. */
 async function TileChangeRequest(player: Player, tank: GameUpdatePacket, world: World): Promise<void> {
   const data = tank.data;
+  if (!Number.isInteger(data.tileX) || !Number.isInteger(data.tileY)) return;
   const block = world.getTileAt(data.tileX, data.tileY);
   if (!block) return;
+
+  const isPunch = data.itemID === ITEM_ID.FIST;
+  const targetMeta = data.itemID > 0 ? getItem(data.itemID) : undefined;
+  // Fishing casts and certain remote consumables are validated by their own handlers.
+  const bypassReach = targetMeta?.type === ActionTypes.CONSUMABLE;
+  if (!bypassReach && !isWithinTileReach(player, data.tileX, data.tileY, isPunch)) {
+    logger.warn(
+      { id: player.id, name: player.tankIDName, itemID: data.itemID, tileX: data.tileX, tileY: data.tileY },
+      "rejected out-of-reach tile interaction",
+    );
+    return;
+  }
+
   if (data.itemID === ITEM_ID.MAGPLANT_REMOTE) {
     if (player.inventory.hasItem(ITEM_ID.MAGPLANT_REMOTE)) await placeWithMagplantRemote(player, world, block);
     return;
@@ -191,9 +271,21 @@ async function TileActivateRequest(player: Player, tank: GameUpdatePacket, world
   await player.enterWorld(targetWorld, door?.x, door?.y);
 }
 
-/** Picking up a dropped item. */
+/** Picking up a dropped item with server-side distance check. */
 function ItemActivateObjectRequest(player: Player, tank: GameUpdatePacket, world: World): void {
   if (player.state.isGhost) return;
+  if (!player.isDeveloper) {
+    const drop = world.data.dropped.items.find((item) => item.uid === tank.data.itemID);
+    if (!drop) return;
+    const dist = Math.hypot(drop.x - player.state.x, drop.y - player.state.y);
+    if (dist > MAX_COLLECT_DISTANCE_PX) {
+      logger.warn(
+        { id: player.id, name: player.tankIDName, uid: tank.data.itemID, dist: Math.round(dist) },
+        "rejected out-of-range drop pickup",
+      );
+      return;
+    }
+  }
   world.collect(player, tank.data.itemID);
 }
 

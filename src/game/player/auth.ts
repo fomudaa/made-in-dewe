@@ -1,6 +1,7 @@
 import { DialogBuilder } from "../../utils/dialog-builder";
 import { TextParser } from "../../utils/text-parser";
 import { Collection } from "../../utils/collection";
+import { logger } from "../../utils/logger";
 import { LOGIN_TYPE, LOGON_MODE, PLATFORM_ID } from "../../constants";
 
 /**
@@ -329,19 +330,19 @@ export class PlayerAuth {
 
     const session = PlayerAuth.transferTokens.get(checkToken);
     if (!session) {
-      if ((checkToken === "0" || checkToken === "" || checkToken === "undefined") && this.metadata.tankIDName) {
-        this.isAuthenticated = true;
-        return true;
-      }
+      this.isAuthenticated = false;
+      logger.warn({ hasTankIdName: Boolean(this.metadata.tankIDName) }, "rejected missing or invalid sub-server transfer token");
       return false;
     }
 
     if (Date.now() > session.expiresAt) {
+      this.isAuthenticated = false;
       PlayerAuth.transferTokens.delete(checkToken);
       return false;
     }
 
     if (checkPlayerId && String(session.playerId) !== String(checkPlayerId)) {
+      this.isAuthenticated = false;
       return false;
     }
 
