@@ -4,11 +4,12 @@ import { startGameServer, shutdownGameServer } from "./game";
 import { createHonoServer } from "./services/https-server";
 import { createLoginServer } from "./services/login-server";
 import { createCdnServer } from "./services/cdn-server";
+import { getActiveWebSocketGateway, startWebSocketGateway } from "./services/ws-gateway";
 import { logger } from "./utils/logger";
 import { loadServerConfig } from "./configs/server-config";
 import { runMigrations } from "./database";
 import { ensureTlsCertificate } from "./utils/tls";
-import { HTTPS } from "./constants";
+import { HTTPS, isWebClientEnabled } from "./constants";
 import { resolveCaddy, ensureCaddyfile, spawnCaddy, stopCaddy, stopExistingCaddy } from "./utils/caddy";
 import { db } from "./database/db";
 import { runSetup, isInitialSetupNeeded } from "./scripts/setup";
@@ -31,6 +32,13 @@ function setupGracefulShutdown(): void {
 
     // Stop console interface
     serverConsole.stop();
+
+    // Stop WebSocket gateway if active
+    try {
+      await getActiveWebSocketGateway()?.stop();
+    } catch (err) {
+      logger.error({ err }, "failed to stop websocket gateway during shutdown");
+    }
 
     // Persist players and worlds before the connections go away
     try {
@@ -96,6 +104,10 @@ async function startServer(): Promise<void> {
     await createLoginServer();
     await createCdnServer();
     await startGameServer();
+
+    if (isWebClientEnabled()) {
+      startWebSocketGateway();
+    }
 
     logger.info("server ready to use");
     serverConsole.start();

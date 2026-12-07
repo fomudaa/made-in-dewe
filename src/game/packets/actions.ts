@@ -1,15 +1,20 @@
-import { Packet, PacketKind, type Peer, TextPacket } from "growtopia.wasm";
+import type { Peer } from "growtopia.wasm";
 import { PACKET_TYPE } from "../../constants";
+import { encodeTextPacket, ensureTransportPeer, type TransportPeer } from "../network/transport";
 
 /**
  * Handles client action packets (e.g. audio SFX, particle actions, client dialogs).
  */
 export class ActionsHandler {
-  constructor(private peer: Peer) {}
+  private readonly peer: TransportPeer;
 
-  public send(data: Buffer): void {
+  constructor(peer: TransportPeer | Peer) {
+    this.peer = ensureTransportPeer(peer);
+  }
+
+  public send(data: Buffer | Uint8Array): void {
     try {
-      this.peer.send(new Packet(data, PacketKind.Reliable));
+      this.peer.send(data);
     } catch {
       // the peer is already gone; nothing to deliver to
     }
@@ -20,7 +25,7 @@ export class ActionsHandler {
    * GAME_MESSAGE type; the client rejects GENERIC_TEXT ("unknown packet type: 2").
    */
   public sendAction(...lines: string[]): void {
-    this.send(TextPacket.from(PACKET_TYPE.GAME_MESSAGE, ...lines).parse());
+    this.send(encodeTextPacket(PACKET_TYPE.GAME_MESSAGE, ...lines));
   }
 
   public sendPlaySfx(pathFile: string, delayMS: number = 0): void {

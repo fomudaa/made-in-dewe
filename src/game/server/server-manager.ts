@@ -1,5 +1,6 @@
 import { EventEmitter } from "events";
 import type { Packet } from "growtopia.wasm";
+import type { OutgoingPayload } from "../network/transport";
 import { GameServer } from "./game-server";
 import { Player } from "../player";
 import { Collection } from "../../utils/collection";
@@ -180,7 +181,7 @@ export class ServerManager extends EventEmitter {
    * Super Broadcast (SB): Send a packet to ALL players across ALL active game servers.
    * Optionally ignore a specific sender by global player ID.
    */
-  public broadcast(packet: Packet, ignorePlayerID?: string): void {
+  public broadcast(packet: OutgoingPayload, ignorePlayerID?: string): void {
     for (const player of this.players.values()) {
       if (ignorePlayerID && player.id === ignorePlayerID) {
         continue;
@@ -191,7 +192,7 @@ export class ServerManager extends EventEmitter {
   }
 
   /** Broadcast a packet to players in a specific world across all game servers */
-  public broadcastToWorld(worldName: string, packet: Packet, ignorePlayerID?: string): void {
+  public broadcastToWorld(worldName: string, packet: OutgoingPayload, ignorePlayerID?: string): void {
     const lowerWorld = worldName.toLowerCase();
     for (const player of this.players.values()) {
       if (player.currentWorld.toLowerCase() === lowerWorld && !(ignorePlayerID && player.id === ignorePlayerID)) {

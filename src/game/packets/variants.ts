@@ -5,7 +5,8 @@ import type { PlayerClothes, PlayerInventory } from "../player/inventory";
 import type { CharacterStats } from "../player/play-mods";
 import { worldManager } from "../world/world-manager";
 import { buildWorldSelectMarkup } from "../world/world-select";
-import { Packet, PacketKind, Peer } from "growtopia.wasm";
+import { Packet, PacketKind, type Peer } from "growtopia.wasm";
+import { ensureTransportPeer, type TransportPeer } from "../network/transport";
 import { TextParser } from "../../utils/text-parser";
 import { Color } from "../../utils/color";
 import {
@@ -179,6 +180,12 @@ export class Variant {
           arr.push({ index, type, typeName, value });
           break;
         }
+        case VariantTypes.SIGNED_INT64: {
+          const bytes = Buffer.from(extendBuf.readBytes(8));
+          const value = Number(bytes.readBigInt64LE(0));
+          arr.push({ index, type, typeName, value });
+          break;
+        }
         case VariantTypes.FLOAT_1: {
           const value = [extendBuf.readFloat()];
           arr.push({ index, type, typeName, value });
@@ -302,11 +309,15 @@ export interface SpawnOptions {
 }
 
 export class VariantHandler {
-  constructor(private peer: Peer) {}
+  private readonly peer: TransportPeer;
 
-  private send(data: Buffer): void {
+  constructor(peer: TransportPeer | Peer) {
+    this.peer = ensureTransportPeer(peer);
+  }
+
+  private send(data: Buffer | Uint8Array): void {
     try {
-      this.peer.send(new Packet(data, PacketKind.Reliable));
+      this.peer.send(data);
     } catch {
       // the peer is already gone; nothing to deliver to
     }
@@ -425,12 +436,12 @@ export class VariantHandler {
     const variant = Variant.from(
       { netID: -1 },
       "OnSuperMainStartAcceptLogonHrdxs47254722215a",
-      itemsModifiedHash,
+      itemsModifiedHash ?? 0,
       cdnServer,
       cdnServerPath,
       anticheat,
       settings,
-      playerTributeHash,
+      playerTributeHash ?? 0,
     );
 
     const data = variant.parse();

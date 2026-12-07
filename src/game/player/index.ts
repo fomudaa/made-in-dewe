@@ -1,4 +1,5 @@
-import { Packet, PacketKind, type Peer } from "growtopia.wasm";
+import type { Peer } from "growtopia.wasm";
+import { ensureTransportPeer, type OutgoingPayload, type TransportPeer } from "../network/transport";
 import { Variant, VariantHandler, type SpawnOptions } from "../packets/variants";
 import { PlayerInventory, CLOTH_MAP, type ClothTypes } from "./inventory";
 import { PlayerAuth } from "./auth";
@@ -156,16 +157,20 @@ export class Player {
     return this.auth.metadata.country || "us";
   }
 
+  /** Underlying transport peer (ENet or WebSocket). */
+  public peer: TransportPeer;
+
   constructor(
-    public peer: Peer,
+    peer: TransportPeer | Peer,
     serverLabel: string,
     serverPort: number,
   ) {
+    this.peer = ensureTransportPeer(peer);
     this.serverLabel = serverLabel;
     this.serverPort = serverPort;
-    this.id = `${serverLabel}:${peer.id}`;
-    this.variants = new VariantHandler(peer);
-    this.actions = new ActionsHandler(peer);
+    this.id = `${serverLabel}:${this.peer.id}`;
+    this.variants = new VariantHandler(this.peer);
+    this.actions = new ActionsHandler(this.peer);
   }
 
   public addStateStatus(flag: PlayerStateFlags): void {
@@ -295,7 +300,7 @@ export class Player {
    * `NotConnected` inside the ENet binding; that is not an error worth
    * crashing for, so it is swallowed and logged at debug level.
    */
-  public send(packet: Packet): void {
+  public send(packet: OutgoingPayload): void {
     try {
       this.peer.send(packet);
     } catch (err) {
@@ -304,8 +309,8 @@ export class Player {
   }
 
   /** Send a raw packet buffer to this player */
-  public sendBuffer(buffer: Buffer): void {
-    this.send(new Packet(buffer, PacketKind.Reliable));
+  public sendBuffer(buffer: Buffer | Uint8Array): void {
+    this.send(buffer);
   }
 
   /** Disconnect this player */

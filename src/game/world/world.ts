@@ -1,4 +1,4 @@
-import { Packet, PacketKind, TextPacket } from "growtopia.wasm";
+import { encodeTextPacket } from "../network/transport";
 import { PACKET_TYPE, TANK_PACKET_TYPE } from "../../constants";
 import { ExtendBuffer } from "../../utils/extend-buffer";
 import { logger } from "../../utils/logger";
@@ -220,7 +220,7 @@ export class World {
   public broadcast(buffer: Buffer, exceptPlayerId?: string): void {
     for (const player of this.players) {
       if (exceptPlayerId !== undefined && player.id === exceptPlayerId) continue;
-      player.send(new Packet(buffer, PacketKind.Reliable));
+      player.sendBuffer(buffer);
     }
   }
 
@@ -236,7 +236,7 @@ export class World {
 
   /** Plays a sound effect for everyone in the world. */
   public playSfx(file: string, delayMs = 0): void {
-    this.broadcast(TextPacket.from(PACKET_TYPE.GAME_MESSAGE, "action|play_sfx", `file|${file}`, `delayMS|${delayMs}`).parse());
+    this.broadcast(encodeTextPacket(PACKET_TYPE.GAME_MESSAGE, "action|play_sfx", `file|${file}`, `delayMS|${delayMs}`));
   }
 
   /**
@@ -304,16 +304,13 @@ export class World {
     const lockData = lockTile?.worldLockData;
     if (!lockTile || !lockData || (!lockData.invisMusicBlocks && !lockData.customMusicBlocksDisabled)) return;
 
-    player.send(
-      new Packet(
-        GameUpdatePacket.create({
-          type: TANK_PACKET_TYPE.SEND_TILE_UPDATE_DATA,
-          tileX: lockTile.x,
-          tileY: lockTile.y,
-          extraData: Array.from(tileFrom(this, lockTile, undefined, undefined, player).parse().data),
-        }).parse()!,
-        PacketKind.Reliable,
-      ),
+    player.sendBuffer(
+      GameUpdatePacket.create({
+        type: TANK_PACKET_TYPE.SEND_TILE_UPDATE_DATA,
+        tileX: lockTile.x,
+        tileY: lockTile.y,
+        extraData: Array.from(tileFrom(this, lockTile, undefined, undefined, player).parse().data),
+      }).parse()!,
     );
 
     // a tile change placed by the reader itself would make the client take an
@@ -324,29 +321,23 @@ export class World {
       if (getItem(block.fg)?.type !== ActionTypes.SHEET_MUSIC) continue;
 
       // clearing first forces the client to build the tile again
-      player.send(
-        new Packet(
-          GameUpdatePacket.create({
-            type: TANK_PACKET_TYPE.TILE_CHANGE_REQUEST,
-            netID: actor?.netID ?? 0,
-            itemID: 0,
-            tileX: block.x,
-            tileY: block.y,
-          }).parse()!,
-          PacketKind.Reliable,
-        ),
+      player.sendBuffer(
+        GameUpdatePacket.create({
+          type: TANK_PACKET_TYPE.TILE_CHANGE_REQUEST,
+          netID: actor?.netID ?? 0,
+          itemID: 0,
+          tileX: block.x,
+          tileY: block.y,
+        }).parse()!,
       );
-      player.send(
-        new Packet(
-          GameUpdatePacket.create({
-            type: TANK_PACKET_TYPE.TILE_CHANGE_REQUEST,
-            netID: actor?.netID ?? 0,
-            itemID: block.fg,
-            tileX: block.x,
-            tileY: block.y,
-          }).parse()!,
-          PacketKind.Reliable,
-        ),
+      player.sendBuffer(
+        GameUpdatePacket.create({
+          type: TANK_PACKET_TYPE.TILE_CHANGE_REQUEST,
+          netID: actor?.netID ?? 0,
+          itemID: block.fg,
+          tileX: block.x,
+          tileY: block.y,
+        }).parse()!,
       );
     }
   }
@@ -470,15 +461,12 @@ export class World {
     player.state.y = tileY * 32;
     player.lastCheckpoint = null;
 
-    player.send(
-      new Packet(
-        GameUpdatePacket.create({
-          type: TANK_PACKET_TYPE.SEND_MAP_DATA,
-          flags: 8,
-          extraData: Array.from(this.serialize(player)),
-        }).parse()!,
-        PacketKind.Reliable,
-      ),
+    player.sendBuffer(
+      GameUpdatePacket.create({
+        type: TANK_PACKET_TYPE.SEND_MAP_DATA,
+        flags: 8,
+        extraData: Array.from(this.serialize(player)),
+      }).parse()!,
     );
 
     // a placed crystal takes powers away from everyone, like the official server

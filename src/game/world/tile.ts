@@ -1,5 +1,4 @@
 import type { ItemDefinition } from "grow-items";
-import { Packet, PacketKind } from "growtopia.wasm";
 import { TANK_PACKET_TYPE } from "../../constants";
 import { ExtendBuffer } from "../../utils/extend-buffer";
 import { GameUpdatePacket } from "../packets/game-packet";
@@ -212,16 +211,13 @@ export class Tile {
     const cleared = new Tile(this.world, this.data);
     const clearedBytes = cleared.parse().data;
     for (const other of this.world.players) {
-      other.send(
-        new Packet(
-          GameUpdatePacket.create({
-            type: TANK_PACKET_TYPE.SEND_TILE_UPDATE_DATA,
-            tileX: this.data.x,
-            tileY: this.data.y,
-            extraData: clearedBytes,
-          }).parse()!,
-          PacketKind.Reliable,
-        ),
+      other.sendBuffer(
+        GameUpdatePacket.create({
+          type: TANK_PACKET_TYPE.SEND_TILE_UPDATE_DATA,
+          tileX: this.data.x,
+          tileY: this.data.y,
+          extraData: clearedBytes,
+        }).parse()!,
       );
     }
   }
@@ -405,16 +401,13 @@ export class Tile {
     for (const player of this.world.players) {
       this.viewer = player;
       const serialized = this.parse();
-      player.send(
-        new Packet(
-          GameUpdatePacket.create({
-            type: TANK_PACKET_TYPE.SEND_TILE_UPDATE_DATA,
-            tileX: this.data.x,
-            tileY: this.data.y,
-            extraData: serialized.data,
-          }).parse()!,
-          PacketKind.Reliable,
-        ),
+      player.sendBuffer(
+        GameUpdatePacket.create({
+          type: TANK_PACKET_TYPE.SEND_TILE_UPDATE_DATA,
+          tileX: this.data.x,
+          tileY: this.data.y,
+          extraData: serialized.data,
+        }).parse()!,
       );
     }
     this.viewer = previous;

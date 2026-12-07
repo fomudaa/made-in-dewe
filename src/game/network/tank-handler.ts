@@ -3,7 +3,7 @@ import { logger } from "../../utils/logger";
 import { placeWithMagplantRemote } from "../world/magplant";
 import { getItem } from "../item/item-utils";
 import { useConsumable } from "../item/consumables";
-import type { GameUpdatePacket } from "../packets/game-packet";
+import { GameUpdatePacket } from "../packets/game-packet";
 import { Variant } from "../packets/variants";
 import type { Player } from "../player";
 import { ActionTypes, ITEM_ID } from "../world/constants";
@@ -266,6 +266,34 @@ const TankMap: Partial<Record<number, TankHandler>> = {
 export async function handleTankPacket(player: Player, tank: GameUpdatePacket): Promise<void> {
   if (tank.data.type === TANK_PACKET_TYPE.DISCONNECT) {
     player.disconnectNow();
+    return;
+  }
+
+  if (tank.data.type === TANK_PACKET_TYPE.PING_REQUEST) {
+    player.sendBuffer(
+      GameUpdatePacket.create({
+        type: TANK_PACKET_TYPE.PING_REPLY,
+        netID: 0,
+        targetNetID: tank.data.itemID,
+        itemID: tank.data.itemID,
+        posX: 64.0,
+        posY: 64.0,
+        speedX: 1000.0,
+        speedY: 250.0,
+      }).parse()!,
+    );
+    return;
+  }
+
+  if (tank.data.type === TANK_PACKET_TYPE.PING_REPLY) {
+    const now = Date.now();
+    player.peer.lastPongAt = now;
+    if (tank.data.itemID > 0) {
+      const sample = (now & 0x7fffffff) - tank.data.itemID;
+      if (sample >= 0 && sample < 60_000) {
+        player.peer.rtt = sample;
+      }
+    }
     return;
   }
 

@@ -32,6 +32,41 @@ export const CDN = {
   HOST: "0.0.0.0",
 };
 
+/** Parses a positive integer environment variable with a safe fallback. */
+function envInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/** Returns true when optional browser client / WebSocket support is enabled (`WEB_CLIENT=1`). */
+export function isWebClientEnabled(): boolean {
+  const raw = process.env.WEB_CLIENT?.trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "yes";
+}
+
+/** Configuration defaults for the optional browser gateway (`WEB_CLIENT=1`). */
+export const WEB = {
+  HOST: "0.0.0.0",
+  get PORT(): number {
+    return envInt("WEB_WS_PORT", envInt("WEB_PORT", 17903));
+  },
+  WS_PATH: "/ws",
+  MAX_CONNECTIONS: envInt("WEB_MAX_CONNECTIONS", 1024),
+  MAX_FRAME_BYTES: envInt("WEB_MAX_FRAME_BYTES", 262_144),
+  MAX_BUFFERED_BYTES: envInt("WEB_MAX_BUFFERED_BYTES", 4 * 1024 * 1024),
+  PING_INTERVAL_MS: envInt("WEB_PING_INTERVAL_MS", 15_000),
+  IDLE_TIMEOUT_MS: envInt("WEB_IDLE_TIMEOUT_MS", 60_000),
+  AUTH_TIMEOUT_MS: envInt("WEB_AUTH_TIMEOUT_MS", 30_000),
+  get CDN_CACHE_DIR(): string {
+    return process.env.WEB_CDN_CACHE_DIR?.trim() || join("growserver-cache", "public", "growtopia");
+  },
+  get DIST_DIR(): string {
+    return process.env.WEB_DIST_DIR?.trim() || join("web", "dist");
+  },
+};
+
 export enum LOGIN_TYPE {
   /** Registered nor logged in, they are just showed up in login/register dialog*/
   NONE = "0",
