@@ -7,6 +7,9 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "start:local": "bun run src/index.ts start:local",
+    "start:web": "WEB_CLIENT=1 bun run src/index.ts",
+    "dev:web": "bun run --cwd web dev",
+    "build:web": "bun run --cwd web build",
     "dev:app": "bun run --watch src/index.ts",
     "dev:caddy": "bun run src/scripts/caddy.ts run --config configs/caddy/Caddyfile.dev",
     "caddy:start": "bun run src/scripts/caddy.ts start --config configs/caddy/Caddyfile.dev",
