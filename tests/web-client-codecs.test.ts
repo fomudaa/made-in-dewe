@@ -10,6 +10,11 @@ import { World } from "../src/game/world/world";
 import { decodeRttexPixels } from "../web/src/assets/rttex";
 import { parseGrowtopiaColors, stripGrowtopiaColors } from "../web/src/protocol/colors";
 import { parseDialogMarkup, parseWorldSelectMenu } from "../web/src/protocol/dialog-parser";
+import { parseStoreRequest } from "../web/src/protocol/store-parser";
+import { stepLocalPhysics } from "../web/src/game/physics";
+import { createDefaultClothes, type AvatarEntity, type InputState, type WorldState } from "../web/src/game/types";
+import type { ItemDatabase } from "../web/src/game/items";
+import { queryAutofill } from "../web/src/ui/autofill";
 import {
   decodeIncomingPacket,
   decodeVariantList,
@@ -150,5 +155,111 @@ describe("web client protocol codecs match GrowServer wire output", () => {
       ["START", 3],
       ["TRADE", 1],
     ]);
+  });
+
+  test("parses OnStoreRequest 6-tab pages (gem + Growtoken products, banners, active tab)", () => {
+    const page = parseStoreRequest(
+      [
+        "set_description_text|Welcome to the Growtopia Store!",
+        "add_tab_button|main_menu|Home|interface/large/gui_store_top_scale9.rttex|Featured|1|0|",
+        "add_tab_button|locks_menu|Locks|interface/large/gui_store_top_scale9.rttex|Protect worlds|0|1|",
+        "add_banner|interface/large/game_title.rttex|0|1|",
+        "add_button|world_lock|`2World Lock|game/tiles_page1.rttex|Locks an entire world!|4|5|2000|",
+        "add_button|focused_eyes|`9Focused Eyes|game/player_eyes.rttex|Laser stare!|0|0|-100|",
+        "select_item|world_lock|",
+      ].join("\n"),
+    );
+    expect(page.description).toBe("Welcome to the Growtopia Store!");
+    expect(page.bannerTexture).toBe("interface/large/game_title.rttex");
+    expect(page.tabs.length).toBe(2);
+    expect(page.tabs[0]?.active).toBe(true);
+    expect(page.tabs[1]?.id).toBe("locks_menu");
+    expect(page.products.length).toBe(2);
+    expect(page.products[0]).toMatchObject({ id: "world_lock", cost: 2000, currency: "gems", tx: 4, ty: 5 });
+    expect(page.products[1]).toMatchObject({ id: "focused_eyes", cost: 100, currency: "growtokens", rawCost: -100 });
+    expect(page.selectedId).toBe("world_lock");
+  });
+
+  test("autofill resolves slash commands, emotes, and items.dat entries", () => {
+    const fakeItems = {
+      *all() {
+        yield { id: 2, name: "Dirt", rarity: 1 };
+        yield { id: 242, name: "World Lock", rarity: 50 };
+        yield { id: 1796, name: "Diamond Lock", rarity: 100 };
+      },
+    } as unknown as ItemDatabase;
+
+    const cmds = queryAutofill("/da", fakeItems, 8);
+    expect(cmds.some((c) => c.label.startsWith("/daily") || c.label.startsWith("/dance"))).toBe(true);
+
+    const itemHits = queryAutofill("/find world", fakeItems, 8);
+    expect(itemHits.length).toBeGreaterThan(0);
+    expect(itemHits[0]?.itemId).toBe(242);
+    expect(itemHits[0]?.insert).toBe("/find World Lock");
+  });
+
+  test("negative gravity activates FloatingPhysics upward lift cleanly", () => {
+    const world: WorldState = {
+      name: "FLOAT",
+      width: 10,
+      height: 10,
+      tiles: Array.from({ length: 100 }, () => ({ fg: 0, bg: 0, flags: 0, damage: 0, damageResetAt: 0 })),
+      drops: new Map(),
+      weatherId: 0,
+      baseWeatherId: 0,
+    };
+    const emptyItems = { get: () => undefined } as unknown as ItemDatabase;
+    const avatar: AvatarEntity = {
+      netID: 1,
+      userID: 1,
+      name: "Floater",
+      rawName: "Floater",
+      isLocal: true,
+      invis: false,
+      x: 160,
+      y: 200,
+      vx: 0,
+      vy: 0,
+      targetX: 160,
+      targetY: 200,
+      facingLeft: false,
+      onGround: true,
+      walkPhase: 0,
+      punchTimer: 0,
+      punchTileX: 0,
+      punchTileY: 0,
+      skinColor: 0x8295c3ff,
+      clothes: createDefaultClothes(),
+      selectedItem: 18,
+      maxSpeed: 250,
+      gravity: -40,
+      jumpPower: 430,
+      charFlags: 0,
+      jumpsUsed: 0,
+      maxJumps: 2,
+      buildRange: 3,
+      punchRange: 3,
+      country: "",
+      emote: "",
+      emoteUntil: 0,
+    };
+    const idle: InputState = {
+      left: false,
+      right: false,
+      up: false,
+      down: false,
+      jumpPressed: false,
+      jumpHeld: false,
+      punchHeld: false,
+      pointerX: null,
+      pointerY: null,
+      pointerDown: false,
+    };
+
+    const startY = avatar.y;
+    for (let i = 0; i < 20; i++) stepLocalPhysics(avatar, world, emptyItems, idle, 1 / 60);
+    expect(avatar.y).toBeLessThan(startY);
+    expect(avatar.vy).toBeLessThan(0);
+    expect(avatar.vy).toBeGreaterThanOrEqual(-165);
   });
 });

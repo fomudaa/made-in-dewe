@@ -85,6 +85,9 @@ export interface AvatarEntity {
   maxJumps: number;
   buildRange: number;
   punchRange: number;
+  country: string;
+  emote: string;
+  emoteUntil: number;
 }
 
 export interface InventoryEntry {
@@ -93,10 +96,17 @@ export interface InventoryEntry {
   equipped: boolean;
 }
 
+export type ChatChannel = "world" | "private" | "system" | "global";
+
 export interface ChatMessage {
   id: number;
   text: string;
   timestamp: number;
+  channel: ChatChannel;
+  senderNetID?: number;
+  senderName?: string;
+  senderSkin?: number;
+  senderClothes?: AvatarClothes;
 }
 
 export interface TalkBubble {

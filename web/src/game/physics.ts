@@ -118,9 +118,20 @@ export function stepLocalPhysics(
     }
   }
 
-  // Gravity
-  const grav = (avatar.gravity || DEFAULT_GRAVITY) * (inWater ? 0.35 : 1);
-  avatar.vy = Math.min(inWater ? 200 : MAX_FALL_SPEED, avatar.vy + grav * dt);
+  // Gravity (supports FloatingPhysics parity for negative gravity playmods like Das Red Balloon)
+  const rawGrav = avatar.gravity === 0 ? DEFAULT_GRAVITY : avatar.gravity;
+  if (rawGrav < 0) {
+    // Lift gently upward while keeping vertical velocity bounded so collisions stop cleanly below ceilings.
+    const liftAccel = Math.max(-420, rawGrav * 10);
+    avatar.onGround = false;
+    avatar.vy = Math.max(-165, avatar.vy + liftAccel * dt);
+    if (input.down) {
+      avatar.vy = Math.min(120, avatar.vy + 520 * dt);
+    }
+  } else {
+    const grav = rawGrav * (inWater ? 0.35 : 1);
+    avatar.vy = Math.min(inWater ? 200 : MAX_FALL_SPEED, avatar.vy + grav * dt);
+  }
 
   // Ghost / noclip flag (bit 1 of Growtopia charState = walk-through)
   const ghost = (avatar.charFlags & 0x01) !== 0;

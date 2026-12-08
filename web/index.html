@@ -1,19 +1,26 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=overlays-content"
     />
-    <meta name="theme-color" content="#0d2238" />
-    <title>GrowServer Web</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#186b8b" />
+    <meta name="application-name" content="GrowServer" />
+    <title>GrowServer — Web Client</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" href="/branding/favicon.png" />
+    <link rel="apple-touch-icon" href="/branding/icon-192.png" />
   </head>
   <body>
-    <div id="app">
-      <canvas id="game-canvas" aria-label="Game World"></canvas>
-      <div id="hud-root"></div>
+    <div id="gameContainer">
+      <canvas id="game-canvas" tabindex="-1" oncontextmenu="return false"></canvas>
     </div>
+    <div id="ui-root"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -21,6 +21,7 @@ import {
   type ParsedDialog,
   type WorldMenuEntry,
 } from "../protocol/dialog-parser";
+import { parseStoreRequest, type ParsedStorePage } from "../protocol/store-parser";
 import {
   decodeVariantList,
   parsePipeText,
@@ -42,6 +43,7 @@ import { WorldRenderer } from "./renderer";
 import {
   createDefaultClothes,
   type AvatarEntity,
+  type ChatChannel,
   type ChatMessage,
   type InputState,
   type InventoryEntry,
@@ -59,6 +61,11 @@ export interface EngineCallbacks {
   onGemsChanged: (gems: number) => void;
   onChat: (messages: readonly ChatMessage[]) => void;
   onDialog: (dialog: ParsedDialog | null) => void;
+  onStore?: (store: ParsedStorePage | null) => void;
+  onTextOverlay?: (text: string) => void;
+  onLocalAvatarChanged?: (avatar: AvatarEntity | null) => void;
+  onHealthChanged?: (hearts: number, maxHearts: number) => void;
+  onFps?: (fps: number) => void;
   onPlayerCountChanged: (inWorld: number) => void;
 }
 
@@ -110,6 +117,11 @@ export class GameEngine {
   private lastSentFlags = 0;
   private lastActionMs = 0;
   private lastHazardMs = 0;
+  private health = 10;
+  private readonly maxHealth = 10;
+  private lastHealMs = 0;
+  private fpsFrames = 0;
+  private fpsLastMs = 0;
   private enteredGameSent = false;
 
   constructor(
@@ -153,6 +165,8 @@ export class GameEngine {
   public startLoop(): void {
     if (this.rafId !== null) return;
     this.lastFrameMs = performance.now();
+    this.fpsLastMs = this.lastFrameMs;
+    this.fpsFrames = 0;
     const tick = (now: number) => {
       const dt = Math.min(0.1, Math.max(0, (now - this.lastFrameMs) / 1000));
       this.lastFrameMs = now;
@@ -163,7 +177,20 @@ export class GameEngine {
         this.accumulator -= FIXED_DT;
       }
 
+      if (this.health < this.maxHealth && now - this.lastHazardMs > 3000 && now - this.lastHealMs > 1800) {
+        this.health = Math.min(this.maxHealth, this.health + 1);
+        this.lastHealMs = now;
+        this.cb.onHealthChanged?.(this.health, this.maxHealth);
+      }
+
       this.render(now);
+      this.fpsFrames++;
+      if (now - this.fpsLastMs >= 1000) {
+        const fps = Math.round((this.fpsFrames * 1000) / Math.max(1, now - this.fpsLastMs));
+        this.fpsFrames = 0;
+        this.fpsLastMs = now;
+        this.cb.onFps?.(fps);
+      }
       this.rafId = window.requestAnimationFrame(tick);
     };
     this.rafId = window.requestAnimationFrame(tick);
@@ -280,6 +307,56 @@ export class GameEngine {
   public openSelfProfile(): void {
     const local = this.getLocalAvatar();
     this.ws.sendAction("action|wrench", `netid|${local?.netID ?? 0}`);
+  }
+
+  public wrenchPlayer(netId: number): void {
+    this.ws.sendAction("action|wrench", `netid|${netId}`);
+  }
+
+  public openStore(): void {
+    this.ws.sendAction("action|store");
+  }
+
+  public sendStoreBuy(itemButton: string, selection?: string): void {
+    if (selection !== undefined) {
+      // Official Growtopia strips the trailing `_menu` suffix from `add_tab_button` IDs
+      // (e.g. `locks_menu` -> `locks`, matching GrowServer's `STORE_TAB_BUTTONS`).
+      const tabKey = itemButton.replace(/_menu$/, "");
+      this.ws.sendAction("action|storenavigate", `item|${tabKey}`, `selection|${selection}`);
+    } else {
+      this.ws.sendAction("action|buy", `item|${itemButton}`);
+    }
+  }
+
+  public closeStore(): void {
+    this.ws.sendAction("action|killstore");
+    this.cb.onStore?.(null);
+  }
+
+  public sendItemInfo(itemId: number): void {
+    this.ws.sendAction("action|info", `itemID|${itemId}`);
+  }
+
+  public sendSetSkin(colorUint32: number): void {
+    const u = colorUint32 >>> 0;
+    this.ws.sendAction("action|setSkin", `color|${u}`);
+    const local = this.getLocalAvatar();
+    if (local) {
+      local.skinColor = u;
+      this.cb.onLocalAvatarChanged?.(local);
+    }
+  }
+
+  public sendGoHome(): void {
+    this.ws.sendAction("action|gohomeworld");
+  }
+
+  public getPlayersInWorld(): AvatarEntity[] {
+    return Array.from(this.avatars.values()).sort((a, b) => (a.isLocal ? -1 : b.isLocal ? 1 : a.rawName.localeCompare(b.rawName)));
+  }
+
+  public getWorldMenuEntries(): WorldMenuEntry[] {
+    return this.worldMenuEntries;
   }
 
   public submitDialog(dialog: ParsedDialog, buttonClicked: string, values: Record<string, string>): void {
@@ -413,7 +490,13 @@ export class GameEngine {
     if (res.bounced) this.audio.play("audio/boing.wav", 0, 0.45);
     if (res.hitHazard && nowMs - this.lastHazardMs > 1200) {
       this.lastHazardMs = nowMs;
+      this.health = Math.max(0, this.health - 3);
+      this.cb.onHealthChanged?.(this.health, this.maxHealth);
       this.audio.play("audio/hurt.wav", 0, 0.45);
+      if (this.health <= 0) {
+        this.health = this.maxHealth;
+        this.cb.onHealthChanged?.(this.health, this.maxHealth);
+      }
       this.requestRespawn();
     }
 
@@ -583,6 +666,7 @@ export class GameEngine {
           puncher.punchTileX = tank.tileX;
           puncher.punchTileY = tank.tileY;
         }
+        this.renderer.spawnTileParticles(tank.tileX, tank.tileY, "#e5cba3", 5);
         this.audio.play("audio/tile_hit.wav", 0, 0.35);
         break;
       }
@@ -625,7 +709,9 @@ export class GameEngine {
         if (!av) break;
         av.charFlags = tank.itemID;
         if (tank.speedX > 40 && tank.speedX < 1200) av.maxSpeed = tank.speedX;
-        if (tank.speedY > 100 && tank.speedY < 3000) av.gravity = tank.speedY;
+        if ((tank.speedY > 100 && tank.speedY < 3000) || (tank.speedY < 0 && tank.speedY > -1000)) {
+          av.gravity = tank.speedY;
+        }
         if (tank.buildRange > 0) av.buildRange = Math.max(2, tank.buildRange - 126 > 0 ? tank.buildRange - 126 : 3);
         if (tank.jumpCount > 0) av.punchRange = Math.max(2, tank.jumpCount - 126 > 0 ? tank.jumpCount - 126 : 3);
         break;
@@ -807,6 +893,7 @@ export class GameEngine {
         const isLocal = data.get("type")?.[0] === "local";
         const name = data.get("name")?.[0] ?? this.activeSession?.player.displayName ?? "Player";
         const invis = data.get("invis")?.[0] === "1";
+        const country = (data.get("country")?.[0] ?? "").trim().toLowerCase();
 
         const avatar: AvatarEntity = {
           netID,
@@ -838,6 +925,9 @@ export class GameEngine {
           maxJumps: 2,
           buildRange: 3,
           punchRange: 3,
+          country,
+          emote: "",
+          emoteUntil: 0,
         };
         this.avatars.set(netID, avatar);
         if (isLocal) {
@@ -846,6 +936,9 @@ export class GameEngine {
           this.renderer.camY = y + PLAYER_HEIGHT * 0.5;
           this.lastSentX = x;
           this.lastSentY = y;
+          this.health = this.maxHealth;
+          this.cb.onHealthChanged?.(this.health, this.maxHealth);
+          this.cb.onLocalAvatarChanged?.(avatar);
         }
         this.cb.onPlayerCountChanged(this.avatars.size);
         break;
@@ -878,7 +971,44 @@ export class GameEngine {
         if (av && typeof variant.args[0] === "string") {
           av.name = variant.args[0];
           av.rawName = av.name.replace(/`./g, "");
+          if (av.isLocal) this.cb.onLocalAvatarChanged?.(av);
         }
+        break;
+      }
+      case "OnChangeSkin": {
+        const av = this.avatars.get(variant.netID);
+        if (av && typeof variant.args[0] === "number") {
+          av.skinColor = variant.args[0] >>> 0;
+          if (av.isLocal) this.cb.onLocalAvatarChanged?.(av);
+        }
+        break;
+      }
+      case "OnCountryState": {
+        const av = this.avatars.get(variant.netID);
+        if (av && typeof variant.args[0] === "string") {
+          av.country = variant.args[0].split("|")[0]?.trim().toLowerCase() ?? "";
+        }
+        break;
+      }
+      case "OnAction": {
+        const av = this.avatars.get(variant.netID);
+        const act = typeof variant.args[0] === "string" ? variant.args[0].trim() : "";
+        if (av && act.startsWith("/")) {
+          av.emote = act.slice(1).toLowerCase();
+          av.emoteUntil = performance.now() + 2600;
+        }
+        break;
+      }
+      case "OnStoreRequest": {
+        const raw = typeof variant.args[0] === "string" ? variant.args[0] : "";
+        if (raw) {
+          this.cb.onStore?.(parseStoreRequest(raw));
+        }
+        break;
+      }
+      case "OnTextOverlay": {
+        const msg = typeof variant.args[0] === "string" ? variant.args[0] : "";
+        if (msg) this.cb.onTextOverlay?.(msg);
         break;
       }
       case "OnSetClothing": {
@@ -915,6 +1045,7 @@ export class GameEngine {
           }
         }
         if (toPrefetch.length > 0) void this.assets.prefetch(toPrefetch);
+        if (av.isLocal) this.cb.onLocalAvatarChanged?.(av);
         break;
       }
       case "OnSetBux": {
@@ -936,7 +1067,14 @@ export class GameEngine {
         break;
       }
       case "OnKilled": {
+        this.health = 0;
+        this.cb.onHealthChanged?.(this.health, this.maxHealth);
+        this.lastHazardMs = performance.now();
         this.audio.play("audio/hurt.wav", 0, 0.5);
+        window.setTimeout(() => {
+          this.health = this.maxHealth;
+          this.cb.onHealthChanged?.(this.health, this.maxHealth);
+        }, 700);
         break;
       }
       case "OnFailedToEnterWorld": {
@@ -1008,8 +1146,50 @@ export class GameEngine {
   }
 
   private pushLocalChat(text: string): void {
-    this.chatLog.push({ id: this.chatSeq++, text, timestamp: Date.now() });
-    if (this.chatLog.length > 100) this.chatLog.shift();
+    const plain = text.replace(/`./g, "");
+    let channel: ChatChannel = "system";
+    let senderNetID: number | undefined;
+    let senderName: string | undefined;
+    let senderSkin: number | undefined;
+    let senderClothes: AvatarEntity["clothes"] | undefined;
+
+    if (/^CP:|^\[SB\]|^\[SDB\]|>>\s*from\s*\(/i.test(plain) || /Super-?Broadcast/i.test(plain)) {
+      channel = "global";
+    } else if (/^>>|^\[MSG\]|whispers? to you|^\(from /i.test(plain)) {
+      channel = "private";
+    } else {
+      const chatMatch = /^(?:CP:\d+_PL:\d+_OID:_CT:\[\w+\]_|)\s*(?:<([^>]+)>|\[([^\]]+)\])\s+(.+)$/.exec(plain);
+      const rawSpeaker = (chatMatch?.[1] ?? chatMatch?.[2] ?? "").replace(/^\W+|\W+$/g, "").trim();
+      if (rawSpeaker && !/^(DEBUG|SYSTEM|SERVER|INFO|WARN|ERROR)$/i.test(rawSpeaker)) {
+        channel = "world";
+        senderName = rawSpeaker;
+        const lower = rawSpeaker.toLowerCase();
+        for (const av of this.avatars.values()) {
+          const avClean = av.rawName.replace(/^@/, "").trim().toLowerCase();
+          if (avClean === lower || lower.endsWith(avClean)) {
+            senderNetID = av.netID;
+            senderSkin = av.skinColor;
+            senderClothes = { ...av.clothes };
+            break;
+          }
+        }
+      }
+    }
+
+    // Strip internal Growtopia `CP:0_PL:0_OID:_CT:[W]_` console prefix if present
+    const cleaned = text.replace(/^CP:\d+_PL:\d+_OID:[^_]*_(?:CT:\[[^\]]+\]_)?/, "");
+
+    this.chatLog.push({
+      id: this.chatSeq++,
+      text: cleaned,
+      timestamp: Date.now(),
+      channel,
+      senderNetID,
+      senderName,
+      senderSkin,
+      senderClothes,
+    });
+    if (this.chatLog.length > 150) this.chatLog.shift();
     this.cb.onChat(this.chatLog);
   }
 
