@@ -54,6 +54,17 @@ export class WorldRenderer {
   private width = 1;
   private height = 1;
   private dpr = 1;
+  private dprCap: 1 | 2 = 2;
+  private readonly particles: Array<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    size: number;
+    color: string;
+    born: number;
+    life: number;
+  }> = [];
   private readonly tintCanvas = document.createElement("canvas");
   private readonly tintCtx = this.tintCanvas.getContext("2d")!;
   private readonly skinSpriteCache = new Map<string, HTMLCanvasElement>();
@@ -71,8 +82,37 @@ export class WorldRenderer {
     this.resize();
   }
 
+  public setDprCap(cap: 1 | 2): void {
+    if (this.dprCap === cap) return;
+    this.dprCap = cap;
+    this.resize();
+  }
+
+  public spawnTileParticles(tx: number, ty: number, color = "#c8a378", count = 7): void {
+    const now = performance.now();
+    const cx = tx * TILE_SIZE + TILE_SIZE * 0.5;
+    const cy = ty * TILE_SIZE + TILE_SIZE * 0.5;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
+      const spd = 45 + Math.random() * 95;
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * 12,
+        y: cy + (Math.random() - 0.5) * 12,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        size: 2.5 + Math.random() * 3,
+        color,
+        born: now,
+        life: 320 + Math.random() * 240,
+      });
+    }
+    if (this.particles.length > 140) {
+      this.particles.splice(0, this.particles.length - 140);
+    }
+  }
+
   public resize(): void {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.dprCap);
     this.width = Math.max(1, window.innerWidth);
     this.height = Math.max(1, window.innerHeight);
     this.canvas.width = Math.round(this.width * this.dpr);
@@ -154,13 +194,50 @@ export class WorldRenderer {
     return true;
   }
 
-  /** Renders a standalone ambient sky background when on the login / world-select screen. */
+  /** Renders a rich scrolling Growtopia horizon (sky, sun, clouds, hills, grass/dirt ground) for Start/Lobby screens. */
   public renderLobbyBackdrop(nowMs: number): void {
     const ctx = this.ctx;
     ctx.save();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    this.drawSkyAndParallax(0, nowMs, 0, 0, 0.02);
+    const scrollX = (nowMs * 0.022) % 4096;
+    this.drawSkyAndParallax(0, nowMs, scrollX, 0, 0.025);
+
+    // Classic Growtopia scrolling tiled dirt & grass horizon strip at the bottom
+    const tilesTex = this.assets.getTextureSync("game/tiles_page1.rttex");
+    const tileDraw = 40;
+    const groundRows = 3;
+    const groundTop = this.height - groundRows * tileDraw + 8;
+    if (tilesTex) {
+      const grassDef = this.items.get(2); // Dirt (grass-topped row)
+      const rockDef = this.items.get(10); // Rock accent
+      const gx = (grassDef?.textureX ?? 8) * TILE_SIZE;
+      const gy = (grassDef?.textureY ?? 20) * TILE_SIZE;
+      const offset = -((nowMs * 0.028) % tileDraw);
+      for (let row = 0; row < groundRows; row++) {
+        const sy = row === 0 ? gy : Math.min(tilesTex.height - 32, gy + 32);
+        const sx = row === 0 ? Math.min(tilesTex.width - 32, gx + 128) : gx;
+        for (let x = offset - tileDraw; x < this.width + tileDraw; x += tileDraw) {
+          ctx.drawImage(tilesTex.source, sx, sy, 32, 32, Math.floor(x), Math.floor(groundTop + row * tileDraw), tileDraw, tileDraw);
+        }
+      }
+      if (rockDef && rockDef.texture === "tiles_page1.rttex") {
+        const rx = (rockDef.textureX ?? 0) * TILE_SIZE;
+        const ry = (rockDef.textureY ?? 0) * TILE_SIZE;
+        ctx.globalAlpha = 0.92;
+        const rockStep = tileDraw * 9;
+        const rockOff = -((nowMs * 0.028) % rockStep);
+        for (let x = rockOff; x < this.width + tileDraw; x += rockStep) {
+          ctx.drawImage(tilesTex.source, rx, ry, 32, 32, Math.floor(x), Math.floor(groundTop - tileDraw + 2), tileDraw, tileDraw);
+        }
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.fillStyle = "#4d9e3f";
+      ctx.fillRect(0, groundTop, this.width, 10);
+      ctx.fillStyle = "#6e4728";
+      ctx.fillRect(0, groundTop + 10, this.width, this.height - groundTop);
+    }
     ctx.restore();
   }
 
@@ -266,12 +343,17 @@ export class WorldRenderer {
       this.drawAvatar(av, nowMs);
     }
 
-    // 8. Sign / door labels near local player.
+    // 8. Tile hit / break debris particles.
+    if (this.particles.length > 0) {
+      this.drawParticles(nowMs);
+    }
+
+    // 9. Sign / door labels near local player.
     if (localAvatar) {
       this.drawNearbyLabels(world, localAvatar);
     }
 
-    // 9. Talk bubbles above speakers.
+    // 10. Talk bubbles above speakers.
     for (const bubble of bubbles) {
       if (bubble.expiresAt <= nowMs) continue;
       const speaker = avatarByNetId.get(bubble.netID);
@@ -279,6 +361,26 @@ export class WorldRenderer {
       this.drawTalkBubble(speaker, bubble, nowMs);
     }
 
+    ctx.restore();
+  }
+
+  private drawParticles(nowMs: number): void {
+    const ctx = this.ctx;
+    ctx.save();
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i]!;
+      const age = nowMs - p.born;
+      if (age >= p.life) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      const t = age / 1000;
+      const px = p.x + p.vx * t;
+      const py = p.y + p.vy * t + 260 * t * t;
+      ctx.globalAlpha = Math.max(0, 1 - age / p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(px - p.size * 0.5, py - p.size * 0.5, p.size, p.size);
+    }
     ctx.restore();
   }
 
@@ -556,12 +658,22 @@ export class WorldRenderer {
     const drawX = av.x - 6; // center 32px sprite over 20px hitbox
     const drawY = av.y - 2; // align feet over 30px hitbox
 
-    const walkBob = av.onGround && Math.abs(av.vx) > 12 ? Math.abs(Math.sin(av.walkPhase)) * 2 : 0;
+    const activeEmote = av.emote && av.emoteUntil > nowMs ? av.emote : "";
+    const emoteBob =
+      activeEmote === "dance" || activeEmote === "dance2" || activeEmote === "cheer"
+        ? Math.abs(Math.sin(nowMs * 0.014)) * 3.5
+        : activeEmote === "yes"
+          ? Math.sin(nowMs * 0.018) * 1.8
+          : 0;
+    const walkBob = (av.onGround && Math.abs(av.vx) > 12 ? Math.abs(Math.sin(av.walkPhase)) * 2 : 0) + emoteBob;
     const walkFrame = av.onGround && Math.abs(av.vx) > 12 ? (Math.floor(av.walkPhase / 1.6) % 2) + 1 : 0;
 
     ctx.save();
     if (av.invis) ctx.globalAlpha = 0.45;
     ctx.translate(drawX + 16, drawY + 16 - walkBob);
+    if (activeEmote === "dance" || activeEmote === "troll") {
+      ctx.rotate(Math.sin(nowMs * 0.012) * 0.14);
+    }
     if (av.facingLeft) ctx.scale(-1, 1);
 
     // Back item (wings / cape) behind body
@@ -618,8 +730,35 @@ export class WorldRenderer {
 
     ctx.restore();
 
-    // Name tag above head with real Growtopia backtick role colors
-    this.drawColoredCenteredLabel(av.name || av.rawName, av.x + PLAYER_WIDTH * 0.5, av.y - 8, 9.5);
+    // Name tag above head with optional country flag & authentic Growtopia backtick role colors
+    const labelCx = av.x + PLAYER_WIDTH * 0.5;
+    const labelY = av.y - 8;
+    const flagTex = av.country ? this.assets.getTextureSync(`interface/flags/${av.country}.rttex`) : null;
+    if (av.country && !flagTex) {
+      void this.assets.getTexture(`interface/flags/${av.country}.rttex`);
+    }
+    const labelW = this.drawColoredCenteredLabel(av.name || av.rawName, labelCx + (flagTex ? 6 : 0), labelY, 9.5);
+    if (flagTex) {
+      ctx.drawImage(flagTex.source, 0, 0, flagTex.width, flagTex.height, labelCx - labelW * 0.5 - 7, labelY - 7.5, 10, 7);
+    }
+    if (activeEmote) {
+      const iconMap: Record<string, string> = {
+        wave: "👋", cheer: "🙌", dance: "♪", dance2: "♫", love: "❤", dab: "★",
+        wink: "😉", yes: "✔", no: "✖", omg: "!", sad: "💧", shy: "♥",
+        sleep: "zZ", shrug: "?", troll: "😏", furious: "💢", grumpy: "…",
+      };
+      const badge = iconMap[activeEmote] ?? `/${activeEmote}`;
+      ctx.save();
+      ctx.font = "700 8.5px 'CenturyGothicBold', 'Century Gothic', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffe675";
+      ctx.strokeStyle = "rgba(0,0,0,0.9)";
+      ctx.lineWidth = 2.2;
+      const by = av.y - 21 - Math.sin(nowMs * 0.008) * 2;
+      ctx.strokeText(badge, labelCx, by);
+      ctx.fillText(badge, labelCx, by);
+      ctx.restore();
+    }
   }
 
   private drawClothingItem(itemId: number, dx: number, dy: number, dw: number, dh: number): void {
@@ -711,24 +850,26 @@ export class WorldRenderer {
     const segments = parseGrowtopiaColors(text, "#fce6ba");
     const ctx = this.ctx;
     ctx.save();
-    ctx.font = "600 8.5px 'Trebuchet MS', system-ui, sans-serif";
+    ctx.font = "700 8.5px 'CenturyGothicBold', 'Century Gothic', 'Trebuchet MS', sans-serif";
     const totalW = segments.reduce((sum, s) => sum + ctx.measureText(s.text).width, 0);
     const padX = 5;
     const h = 14;
     const x = cx - totalW * 0.5 - padX;
     const y = cy - h;
 
-    ctx.fillStyle = "rgba(18, 28, 44, 0.82)";
-    ctx.strokeStyle = "rgba(182, 224, 255, 0.5)";
-    ctx.lineWidth = 0.8;
+    ctx.fillStyle = "rgba(42, 92, 124, 0.9)";
+    ctx.strokeStyle = "#bee8f1";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(x, y, totalW + padX * 2, h, 4);
+    ctx.roundRect(x, y, totalW + padX * 2, h, 3.5);
     ctx.fill();
     ctx.stroke();
 
     let cursor = cx - totalW * 0.5;
     ctx.textBaseline = "middle";
     for (const seg of segments) {
+      ctx.fillStyle = "rgba(0,0,0,0.75)";
+      ctx.fillText(seg.text, cursor + 0.6, y + h * 0.5 + 1.1);
       ctx.fillStyle = seg.color;
       ctx.fillText(seg.text, cursor, y + h * 0.5 + 0.5);
       cursor += ctx.measureText(seg.text).width;
@@ -743,41 +884,53 @@ export class WorldRenderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = "600 9px 'Trebuchet MS', system-ui, sans-serif";
-    const totalW = Math.min(200, segments.reduce((sum, s) => sum + ctx.measureText(s.text).width, 0));
+    ctx.font = "700 9px 'CenturyGothicBold', 'Century Gothic', 'Trebuchet MS', sans-serif";
+    const totalW = Math.min(210, segments.reduce((sum, s) => sum + ctx.measureText(s.text).width, 0));
     const padX = 6;
-    const h = 15;
+    const h = 15.5;
     const cx = speaker.x + PLAYER_WIDTH * 0.5;
-    const y = speaker.y - 34;
+    const bx = cx - totalW * 0.5 - padX;
+    const bw = totalW + padX * 2;
+    const y = speaker.y - 35;
 
-    ctx.fillStyle = "rgba(15, 22, 36, 0.86)";
-    ctx.strokeStyle = "rgba(142, 215, 255, 0.75)";
-    ctx.lineWidth = 0.9;
+    ctx.fillStyle = "rgba(18, 28, 38, 0.84)";
+    ctx.strokeStyle = "rgba(190, 232, 241, 0.85)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(cx - totalW * 0.5 - padX, y, totalW + padX * 2, h, 6);
+    ctx.roundRect(bx, y, bw, h, 5);
     ctx.fill();
     ctx.stroke();
+
+    // Classic speech bubble pointer tail
+    ctx.beginPath();
+    ctx.moveTo(cx - 3, y + h - 0.5);
+    ctx.lineTo(cx, y + h + 3.5);
+    ctx.lineTo(cx + 3, y + h - 0.5);
+    ctx.closePath();
+    ctx.fill();
 
     let cursor = cx - totalW * 0.5;
     ctx.textBaseline = "middle";
     for (const seg of segments) {
+      ctx.fillStyle = "rgba(0,0,0,0.75)";
+      ctx.fillText(seg.text, cursor + 0.6, y + h * 0.5 + 1.1, 210);
       ctx.fillStyle = seg.color;
-      ctx.fillText(seg.text, cursor, y + h * 0.5 + 0.5, 200);
+      ctx.fillText(seg.text, cursor, y + h * 0.5 + 0.5, 210);
       cursor += ctx.measureText(seg.text).width;
     }
     ctx.restore();
   }
 
-  private drawColoredCenteredLabel(text: string, cx: number, baselineY: number, fontSize: number): void {
+  private drawColoredCenteredLabel(text: string, cx: number, baselineY: number, fontSize: number): number {
     const segments = parseGrowtopiaColors(text, "#ffffff");
     const ctx = this.ctx;
     ctx.save();
-    ctx.font = `700 ${fontSize}px 'Trebuchet MS', system-ui, sans-serif`;
+    ctx.font = `700 ${fontSize}px 'CenturyGothicBold', 'Century Gothic', 'Trebuchet MS', sans-serif`;
     const totalW = segments.reduce((sum, s) => sum + ctx.measureText(s.text).width, 0);
     let cursor = cx - totalW * 0.5;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
     for (const seg of segments) {
       ctx.strokeText(seg.text, cursor, baselineY);
       ctx.fillStyle = seg.color;
@@ -785,5 +938,6 @@ export class WorldRenderer {
       cursor += ctx.measureText(seg.text).width;
     }
     ctx.restore();
+    return totalW;
   }
 }

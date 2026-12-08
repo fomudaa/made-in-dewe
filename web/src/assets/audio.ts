@@ -11,10 +11,15 @@ export class SoundManager {
   private readonly missing = new Set<string>();
   private muted = false;
   private volume = 0.45;
+  private recordDest: MediaStreamAudioDestinationNode | null = null;
 
   constructor(private readonly provider: AssetProvider) {
     try {
       this.muted = localStorage.getItem("gs_muted") === "1";
+      const savedVol = Number.parseFloat(localStorage.getItem("gs_volume") ?? "");
+      if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
+        this.volume = savedVol;
+      }
     } catch {
       this.muted = false;
     }
@@ -22,6 +27,28 @@ export class SoundManager {
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public getVolume(): number {
+    return this.volume;
+  }
+
+  public setVolume(vol: number): void {
+    this.volume = Math.max(0, Math.min(1, vol));
+    try {
+      localStorage.setItem("gs_volume", String(this.volume));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  public getCaptureStream(): MediaStream | null {
+    this.unlock();
+    if (!this.ctx || typeof this.ctx.createMediaStreamDestination !== "function") return null;
+    if (!this.recordDest) {
+      this.recordDest = this.ctx.createMediaStreamDestination();
+    }
+    return this.recordDest.stream;
   }
 
   public setMuted(muted: boolean): void {
@@ -62,6 +89,9 @@ export class SoundManager {
         gain.gain.value = Math.max(0, Math.min(1, this.volume * gainScale));
         src.connect(gain);
         gain.connect(this.ctx.destination);
+        if (this.recordDest) {
+          gain.connect(this.recordDest);
+        }
         src.start(this.ctx.currentTime + Math.max(0, delayMs) / 1000);
       } catch {
         // ignore transient audio scheduling errors
