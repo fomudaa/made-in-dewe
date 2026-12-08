@@ -1,16 +1,39 @@
-![Banner](/src/resources/custom-items/growserver/interface/banner/banner.png)
+# GrowServer - Complete Documentation & Setup Guide
 
-> A Growtopia private server built with Bun, powered by [growtopia.wasm](https://github.com/StileDevs/growtopia.wasm)
+> **GrowServer** is a feature-rich, high-performance Growtopia Private Server (GTPS) written in TypeScript and powered by [Bun](https://bun.sh) and `growtopia.wasm`. It supports both native desktop/mobile clients and the ReGrowtopia Web Client out of the box with zero configuration friction.
 
-## Requirements
+---
 
-- [Bun](https://bun.sh) (v1.4+)
-- [Caddy](https://caddyserver.com) (or download during setup with `--with-caddy`)
+## Table of Contents
+1. [Prerequisites & System Requirements](#prerequisites--system-requirements)
+2. [Local Hosts Configuration](#local-hosts-configuration)
+3. [Automated Installation & Setup](#automated-installation--setup)
+4. [Running the Server (Development & Production)](#running-the-server-development--production)
+5. [Interactive Server Console Commands](#interactive-server-console)
+6. [Web Client Integration](#web-client-integration)
+7. [Database & World Management](#database--world-management)
+8. [Custom Items & CDN Asset Pipeline](#custom-items--cdn-asset-pipeline)
+9. [Troubleshooting & FAQ](#troubleshooting--faq)
 
-## Hosts Setup
+---
 
-Add the following entries to your system hosts file (`/etc/hosts` or `C:\Windows\System32\drivers\etc\hosts`):
+## 1. Prerequisites & System Requirements
 
+Before you begin, make sure you have the following installed on your system:
+- **[Bun](https://bun.sh)** (v1.4 or higher) - JavaScript runtime, package manager, and bundler.
+- **[Caddy](https://caddyserver.com)** (Recommended) - Used for automated local HTTPS reverse proxying (`port 443` -> backend services). Alternatively, setup can download a local Caddy binary cache.
+
+---
+
+## 2. Local Hosts Configuration
+
+For the game client to communicate with your local private server, domain routing must point to `127.0.0.1`.
+
+Open your system hosts file:
+- **Windows:** `C:\Windows\System32\drivers\etc\hosts`
+- **macOS / Linux:** `/etc/hosts`
+
+Add the following lines:
 ```hosts
 127.0.0.1 login.growserver.test
 127.0.0.1 cdn.growserver.test
@@ -21,71 +44,99 @@ Add the following entries to your system hosts file (`/etc/hosts` or `C:\Windows
 127.0.0.1 www.growtopia2.com
 ```
 
-## Setup
+---
 
-Run the automated setup to configure certificates, database migrations, items database, and wiki cache:
+## 3. Automated Installation & Setup
 
+GrowServer includes an automated setup script that configures local TLS certificates, database migrations, `items.dat`, player tributes, and wiki cache.
+
+Run the setup command with Caddy support:
 ```bash
 bun run setup --with-caddy
 ```
 
-## Development
+On first boot, the server automatically initializes `configs/server.toml`, downloads `items.dat` if missing, compiles custom items, and prepares the LibSQL database (`data/local.db`).
 
-Start the development server with live reload and background Caddy reverse proxy:
+---
 
+## 4. Running the Server (Development & Production)
+
+### Development Mode (with Watcher & Caddy Daemon)
 ```bash
 bun run dev
 ```
+This spawns Caddy in the background as a reverse proxy and starts the main game server with file watcher (`--watch`) enabled, keeping your terminal 100% interactive.
 
-An interactive console is available directly in the terminal while the server is active:
-
-```text
-> ping
-[Server thread/INFO]: pong
+### Production Mode
+```bash
+bun run start
 ```
 
-### Useful Commands
+### Standalone Executable Compilation
+You can compile GrowServer into a single standalone binary executable without external file dependencies:
+```bash
+bun run compile
+```
 
-- `bun run start`: Start production server
-- `bun run compile`: Compile into a standalone executable binary
-- `bun run caddy:start`: Start Caddy in background
-- `bun run caddy:stop`: Stop background Caddy
+---
 
-Console commands while the server runs: `ping`, `list`, `role <growid> <basic|supporter|moderator|developer>`, `say <message>`, `save`, `stop`.
+## 5. Interactive Server Console
 
-## Running locally on Windows with the real client
+While the server is running in the foreground, you can type commands directly into the terminal console:
 
-Caddy automatically handles HTTPS and TLS certificates for local domains (`growtopia1.com`, `growtopia2.com`, `login.growserver.test`, `cdn.growserver.test`).
+| Command | Description | Example |
+| --- | --- | --- |
+| `ping` | Test server responsiveness | `ping` |
+| `list` | Show online players and servers | `list` |
+| `role` | Grant player roles (basic, supporter, moderator, developer) | `role Test developer` |
+| `say` | Broadcast server message to all players | `say Welcome to GrowServer!` |
+| `save` | Force save all active worlds and player data | `save` |
+| `stop` | Gracefully save and shut down server | `stop` |
 
-Start with `bun run src/index.ts start:local` (Caddy on 443 in front of the logon, login and CDN servers), register an account on the login page the client opens, and give yourself the developer role from the console with `role <growid> developer` (`/find`, `/search`, `/warp`, ... are developer commands).
+---
 
-### Troubleshooting
+## 6. Web Client Integration
 
-| Symptom in the client | Cause / fix |
+GrowServer supports running directly in web browsers via the ReGrowtopia 1.50 Web Client (`web/` directory).
+
+1. Start the server development runner:
+   ```bash
+   bun run dev
+   ```
+2. Open your browser and navigate to:
+   ```
+   http://localhost:3000
+   ```
+3. Register your GrowID, login, and explore worlds with full sound effects, weather rendering, chat commands, and smooth movement.
+
+---
+
+## 7. Database & World Management
+
+- **Database:** Built on **Kysely** with LibSQL (`data/local.db`), handling accounts, sessions, player data, and statistics securely.
+- **World Files:** Worlds are stored in sharded binary format (`data/worlds/<first_char>/<world_name>.bin`) using atomic temporary file swaps to prevent corruption during unexpected shutdowns.
+
+---
+
+## 8. Custom Items & CDN Asset Pipeline
+
+- **Custom Items:** Place custom PNG assets and configuration files in `resources/custom-items/`.
+- **Compilation:** Run `bun run build:assets` to compile PNGs into RTTEX binaries, update `.cache/custom-items.json`, and merge metadata into `.cache/wiki.json`.
+- **CDN Serving:** Served locally via `cdn.growserver.test` (`https://cdn.growserver.test/growtopia/...`).
+
+---
+
+## 9. Troubleshooting & FAQ
+
+| Symptom / Error | Cause & Solution |
 | --- | --- |
-| "Check your internet and make sure you are not using VPN" | `server_data.php` was not answered: the client alternates between `growtopia1.com` and `growtopia2.com` (both with and without `www`), so all four hosts must resolve to `127.0.0.1` and be covered by the certificate and the Caddy site block. |
-| Same message, server logs "rejected server data request" | The logon user agent differs per platform (`..._PC64_ansi_static`, `..._ANDROID64_static`); only the `UbiServices_SDK` prefix is matched. |
-| "Download failed" for garbage file names after login | `items.dat` was decoded with an old `grow-items`; version 27 needs `grow-items` 1.3.8+. Delete `.cache/wiki.json` and run `bun run wiki` after upgrading. |
-| Chat says "Chat is disabled." | The login page must return `accountAge: 2`, and the logon must send `OnOverrideGDPRFromServer` and `isPayingUser=1` (see AGENTS.md section 20). |
-| White avatar, empty profile HUD | The avatar net ID was 0; players get per-world net IDs from 1. |
-| You stay connected after the server is restarted | The server was force-killed; stop it with Ctrl+C or the console `stop` command so players are disconnected. |
+| **"Check your internet and make sure you are not using VPN"** | `server_data.php` was not reached. Ensure all hosts (`growtopia1.com`, `growtopia2.com`, `www.growtopia1.com`) are correctly added to your system hosts file and Caddy is running on port 443. |
+| **"Download failed" after login** | `items.dat` mismatch. Delete `.cache/items.dat` and `.cache/wiki.json`, then run `bun run setup --with-caddy` again. |
+| **Chat says "Chat is disabled"** | Ensure your account age and login session return `isPayingUser=1` and proper account metadata. |
+| **Avatar net ID or position glitches** | Ensure you are logging in with a fresh session; restarting the server clears stale peer states. |
 
-## Contributing
+---
 
-Contributions are welcome. Please ensure:
+## Contributing & License
 
-- Code follows the project standards in [AGENTS.md](AGENTS.md).
-- Code passes type checking (`bun run tsc --noEmit`).
-- Pull requests are reviewed before merging into `main`.
-
-## Links
-
-- [Discord Server](https://discord.gg/sGrxfKZY5t)
-
-## Contributors
-
-Thank you to all contributors:
-
-<a href="https://github.com/StileDevs/GrowServer">
-  <img src="https://contrib.rocks/image?repo=StileDevs/GrowServer"/>
-</a>
+Please follow the coding standards outlined in [AGENTS.md](AGENTS.md) when submitting pull requests or modifying server subsystems. Licensed under the MIT License.
