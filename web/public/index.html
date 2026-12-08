@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=overlays-content">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1e1e1e">
+    <title>Growtopia</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" href="/branding/favicon.png">
+    <link rel="apple-touch-icon" href="/branding/icon-192.png">
+    <meta name="application-name" content="Growtopia">
+    <script src="/server-config.js"></script>
+    <script>
+      // Report client-side failures (WASM aborts, GL resets, JS errors) to the
+      // server so logs/client.err.log shows why the game died. Never throws.
+      (function () {
+        var sent = 0;
+        // Ring buffer of the newest console lines: a fatal exit usually prints the
+        // reason first, so the crash report has to carry that context.
+        var recent = [];
+        function remember(kind, text) {
+          try {
+            // RmlUi re-parses its templates every frame; those warnings would flush
+            // the real game messages out of the ring before a crash report is sent.
+            if (String(text).indexOf("[RmlUi]") !== -1) return;
+            recent.push(kind + ": " + String(text).slice(0, 400));
+            if (recent.length > 80) recent.shift();
+          } catch (e) {}
+        }
+        function post(kind, message, detail) {
+          try {
+            if (sent >= 400) return;
+            sent++;
+            if (kind === "error" || kind === "rejection") {
+              detail = String(detail == null ? "" : detail) + "\n-- recent console --\n" + recent.join("\n");
+            }
+            var body = JSON.stringify({
+              kind: kind,
+              message: String(message == null ? "" : message).slice(0, 3000),
+              detail: String(detail == null ? "" : detail).slice(0, 2900),
+              href: location.href,
+              t: new Date().toISOString()
+            });
+            if (navigator.sendBeacon) {
+              navigator.sendBeacon("/api/client-error", body);
+            } else {
+              fetch("/api/client-error", { method: "POST", body: body, keepalive: true });
+            }
+          } catch (e) {}
+        }
+        // Emscripten aborts throw plain objects (ExitStatus) with no stack, so walk
+        // their fields as well - that is how the real reason reaches the log.
+        function describe(err) {
+          try {
+            if (err == null) return "";
+            if (err.stack) return String(err.stack);
+            var out = Object.prototype.toString.call(err);
+            if (typeof err === "object") {
+              var seen = [];
+              for (var k in err) {
+                try { seen.push(k + "=" + String(err[k])); } catch (x) {}
+              }
+              if (seen.length) out += " {" + seen.join(", ") + "}";
+            }
+            return out + " -> " + String(err);
+          } catch (x) { return ""; }
+        }
+        window.addEventListener("error", function (e) {
+          var err = e.error;
+          post("error", e.message || (err && err.message) || "unknown",
+            describe(err) + " <= " + ((e.filename || "") + ":" + e.lineno + ":" + e.colno));
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          var r = e.reason;
+          post("rejection", (r && r.message) || r || "unknown", (r && r.stack) || "");
+        });
+        // Set by the RPC tap below: names the packet handler that is running when a
+        // Proton::Error ("Unable to find entity to remove") is raised.
+        var lastRpc = "";
+        function tap(orig, kind, keepOnly) {
+          return function () {
+            try {
+              var parts = [];
+              for (var i = 0; i < arguments.length; i++) parts.push(String(arguments[i]));
+              var line = parts.join(" ");
+              remember(kind, line);
+              if (!keepOnly) post(kind, line, "");
+              if (line.indexOf("ERROR:") !== -1) {
+                var st = "";
+                try { st = String(new Error().stack || "").slice(0, 1800); } catch (e2) {}
+                post("glitch", line.slice(0, 300), "lastRpc=" + lastRpc + "\n" + st);
+              }
+            } catch (e) {}
+            return orig.apply(console, arguments);
+          };
+        }
+        var origError = console.error;
+        console.error = tap(origError, "console.error");
+        // Emscripten routes abort()/assert() text through console.warn, which is where
+        // the actual reason a world kills the client shows up.
+        var origWarn = console.warn;
+        console.warn = tap(origWarn, "console.warn", true);
+        // console.log/info only feed the ring buffer (too noisy to ship each line).
+        var origLog = console.log;
+        console.log = tap(origLog, "console.log", true);
+        var origInfo = console.info;
+        console.info = tap(origInfo, "console.info", true);
+        // The client dispatches every server RPC through GameSDK, so a wildcard
+        // listener records the exact packet order that led up to a crash.
+        function tapRpc() {
+          try {
+            var sdk = window.GameSDK;
+            if (!sdk || typeof sdk.onPacket !== "function" || sdk.__rpcTapped) return;
+            sdk.__rpcTapped = true;
+            sdk.onPacket("*", function (fnName, args) {
+              try {
+                var a1 = args && args[1] != null ? String(args[1]) : "";
+                lastRpc = String(fnName) + " | " + a1.slice(0, 60);
+                remember("rpc", String(fnName) + " | " + a1.slice(0, 150));
+              } catch (e) {}
+            });
+          } catch (e) {}
+        }
+        setTimeout(tapRpc, 500);
+        setTimeout(tapRpc, 2000);
+        // Diagnostic: prove which code assigns the game canvas bitmap size.
+        try {
+          var wdesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width");
+          var hdesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "height");
+          var logged = 0;
+          function wrapSize(desc, name) {
+            if (!desc || !desc.set) return;
+            Object.defineProperty(HTMLCanvasElement.prototype, name, {
+              configurable: true,
+              get: desc.get,
+              set: function (v) {
+                try {
+                  if (this.id === "canvas" && logged < 3) {
+                    logged++;
+                    post("canvasize", name + "=" + v + " css=" + this.style.width + "x" + this.style.height,
+                      String(new Error().stack || "").slice(0, 1500));
+                  }
+                } catch (e3) {}
+                return desc.set.call(this, v);
+              }
+            });
+          }
+          wrapSize(wdesc, "width");
+          wrapSize(hdesc, "height");
+        } catch (e2) {}
+        // Heartbeat: ship the newest console lines every few seconds even when no
+        // error handler fires, so a hard tab kill still leaves a trail on the server.
+        var lastBeat = "";
+        setInterval(function () {
+          try {
+            tapRpc();
+            var tail = recent.slice(-12).join("\n");
+            if (!tail || tail === lastBeat) return;
+            lastBeat = tail;
+            post("beat", "", tail);
+          } catch (e) {}
+        }, 1000);
+      })();
+    </script>
+    <script>
+      // Chrome pauses requestAnimationFrame in a hidden tab, which freezes the
+      // wasm game loop: the world stops ticking, the server connection looks
+      // dead and the player is greeted by "disconnected" when they return.
+      // Keep the loop alive with timers while the tab is in the background.
+      (function () {
+        var raf = window.requestAnimationFrame && window.requestAnimationFrame.bind(window);
+        var caf = window.cancelAnimationFrame && window.cancelAnimationFrame.bind(window);
+        if (!raf) return;
+        window.requestAnimationFrame = function (cb) {
+          if (!document.hidden) return raf(cb);
+          return setTimeout(function () { cb(performance.now()); }, 32);
+        };
+        window.cancelAnimationFrame = function (id) {
+          clearTimeout(id);
+          try { if (caf) caf(id); } catch (e) {}
+        };
+      })();
+    </script>
+    <script>
+      var appName = "MagnoliaClient";
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js').catch(function(e) {
+            console.warn('[SW] Register warning:', e);
+          });
+        });
+      }
+    </script>
+    <style>
+      @font-face {
+        font-family: 'CenturyGothicBold';
+        src: url('/branding/CenturyGothicBold.ttf') format('truetype');
+        font-weight: 100 900;
+        font-style: normal;
+      }
+
+      @font-face {
+        font-family: 'Century Gothic';
+        src: url('/branding/CenturyGothicBold.ttf') format('truetype');
+        font-weight: 100 900;
+        font-style: normal;
+      }
+
+      @font-face {
+        font-family: 'Minecraft';
+        src: url('/branding/fonts/Minecraft.ttf') format('truetype');
+        font-weight: normal;
+        font-style: normal;
+      }
+
+      html, body {
+        box-sizing: border-box;
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        padding: 0;
+        background: #000000;
+        overflow: hidden;
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+        font-family: 'CenturyGothicBold', "Century Gothic", "Trebuchet MS", sans-serif;
+      }
+      *, *:before, *:after {
+        box-sizing: inherit;
+      }
+
+      #gameContainer {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+        overflow: hidden;
+        background: #000;
+      }
+      canvas.emscripten {
+        width: 100% !important;
+        height: 100% !important;
+        display: block;
+        outline: none;
+      }
+
+      /* ============================================================
+         Exact GTSetPlanner Loader Styles (styles3.css)
+         ============================================================ */
+      .loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #1e1e1e, #333);
+        display: flex;
+        align-content: center;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+      }
+
+      .loader-content {
+        text-align: center;
+        color: white;
+        font-family: 'CenturyGothicBold', "Century Gothic", sans-serif;
+        font-size: 20px;
+        width: 90%;
+        max-width: 550px;
+      }
+
+      .loader-header {
+        background-color: rgb(62, 118, 152);
+        width: 100%;
+        height: 35px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 4px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+      }
+
+      #loader-header {
+        margin: 0;
+        line-height: 35px;
+        color: #fff;
+        font-size: 24px;
+        letter-spacing: 0.5px;
+      }
+
+      #loader-icon {
+        border: none;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        max-width: min(80vw, 360px);
+        max-height: 110px;
+        object-fit: contain;
+        display: block;
+        margin: 0 auto 12px;
+        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+      }
+
+      #loader-text {
+        margin: 20px auto 12px;
+        font-size: 16px;
+        color: #fce6ba;
+        text-shadow: 1px 1px 0 #000;
+        min-height: 24px;
+      }
+
+      #loader-minitext {
+        text-align: left;
+        position: absolute;
+        bottom: 8px;
+        left: 14px;
+        line-height: 15px;
+        font-family: 'CenturyGothicBold', "Century Gothic", sans-serif;
+      }
+
+      /* Circular Loader */
+      .loader-ring-wrap {
+        position: relative;
+        width: 58px;
+        height: 58px;
+        margin: 10px auto 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .loader-ring-svg {
+        width: 58px;
+        height: 58px;
+        transform: rotate(-90deg);
+        filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+      }
+
+      .loader-ring-track {
+        fill: none;
+        stroke: rgba(190, 232, 241, 0.25);
+        stroke-width: 5;
+      }
+
+      .loader-ring-fill {
+        fill: none;
+        stroke: #bee8f1;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-dasharray: 138.23;
+        stroke-dashoffset: 103.67;
+        transition: stroke-dashoffset 0.18s ease;
+        transform-origin: 50% 50%;
+      }
+
+      .loader-ring-wrap.is-spinning .loader-ring-svg {
+        animation: loaderSpin 1.15s linear infinite;
+      }
+
+      .loader-ring-pct {
+        position: absolute;
+        font-size: 12px;
+        font-weight: bold;
+        color: #ffffff;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+        pointer-events: none;
+      }
+
+      @keyframes loaderSpin {
+        from { transform: rotate(-90deg); }
+        to { transform: rotate(270deg); }
+      }
+
+      /* ============================================================
+         Exact GTSetPlanner Dialogs & Buttons (styles4.css)
+         ============================================================ */
+      .overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.65);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 10000;
+        overflow: hidden;
+      }
+
+      .overlay-content {
+        background: rgba(68, 129, 166, .88);
+        border: 5px solid #bee8f1;
+        border-radius: 7px;
+        width: 90%;
+        max-width: 500px;
+        padding: 18px 24px;
+        box-shadow: #000 3px 3px, #000 3px 3px inset;
+        text-align: center;
+        font-family: 'CenturyGothicBold', "Century Gothic", sans-serif;
+        box-sizing: border-box;
+      }
+
+      .growtopia-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .growtopia-modal-header h4 {
+        margin: 0;
+        font-family: 'CenturyGothicBold', "Century Gothic", sans-serif;
+        font-size: 26px;
+        color: #fff;
+        text-shadow: 2px 2px #000;
+      }
+
+      .changelog-sprite img {
+        width: 32px;
+        height: 32px;
+        border-radius: 4px;
+      }
+
+      .growtopia-button {
+        background: #89c3d6;
+        all: unset;
+        border-radius: 5px;
+        box-shadow: 2px 2px #000;
+        color: #fff;
+        cursor: pointer;
+        display: inline-block;
+        font-family: 'CenturyGothicBold', "Century Gothic", sans-serif;
+        font-weight: bold;
+        font-size: 19px;
+        margin-top: 14px;
+        padding: 8px 20px 10px;
+        text-decoration: none;
+        text-shadow: 2px 2px rgba(0, 0, 0, .7);
+        transition: transform 0.05s;
+        box-sizing: border-box;
+      }
+
+      .growtopia-button:active {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px #000;
+      }
+
+      /* Phone Rotation Animation */
+      @keyframes phoneRotateAnim {
+        0%, 15% { transform: rotate(0deg); }
+        50%, 85% { transform: rotate(-90deg); }
+        100% { transform: rotate(0deg); }
+      }
+      .phone-icon-anim {
+        width: 56px;
+        height: 56px;
+        margin: 12px auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .phone-icon-anim svg {
+        animation: phoneRotateAnim 2.4s infinite ease-in-out;
+      }
+
+      .textInputContainer {
+        position: fixed !important;
+        left: 8px !important;
+        top: 8px !important;
+        bottom: auto !important;
+        width: 1px !important;
+        height: 1px !important;
+        pointer-events: none !important;
+        z-index: 10001 !important;
+      }
+      .textInput, #textInput {
+        position: fixed !important;
+        left: 8px !important;
+        top: 8px !important;
+        bottom: auto !important;
+        opacity: 0.01 !important;
+        width: 1px !important;
+        height: 1px !important;
+        font-size: 16px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
+        pointer-events: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Landscape Prompt Overlay for Mobile (Exact GTSetPlanner Style) -->
+    <div id="rotateOverlay" class="overlay" style="display:none;">
+      <div class="overlay-content">
+        <div class="growtopia-modal-header">
+          <span class="changelog-sprite">
+            <img src="/branding/favicon.png" alt="icon">
+          </span>
+          <h4>Rotate Device</h4>
+        </div>
+        <div class="phone-icon-anim">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#bee8f1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+          </svg>
+        </div>
+        <p style="color: #fce6ba; font-size: 17px; margin: 10px 0 6px; text-shadow: 1px 1px 0 #000;">
+          Please rotate your device to <strong>landscape mode</strong> to play.
+        </p>
+        <div class="growtopia-button" onclick="enterFullscreenAndStart()">Enter Fullscreen</div>
+      </div>
+    </div>
+
+    <!-- Main Game Loader (Exact GTSetPlanner Reverse Engineered Loader) -->
+    <div id="loader" class="loader">
+      <div class="loader-content">
+        <img id="loader-icon" src="/branding/logo.png" data-server-logo alt="logo">
+        <p style="margin: 8px 0 4px; font-size: 18px; color: #fff;">Welcome to</p>
+        <div class="loader-header">
+          <p id="loader-header" data-server-name>Magnolia Growtopia</p>
+        </div>
+        <p id="loader-text" class="loadingtext">Loading...</p>
+        <div class="loader-ring-wrap is-spinning" id="loader-ring">
+          <svg class="loader-ring-svg" viewBox="0 0 54 54" aria-hidden="true">
+            <circle class="loader-ring-track" cx="27" cy="27" r="22"></circle>
+            <circle class="loader-ring-fill" id="progress-ring" cx="27" cy="27" r="22"></circle>
+          </svg>
+          <span class="loader-ring-pct" id="loader-pct"></span>
+        </div>
+        <div id="loader-minitext">
+          <a style="color: white; font-size: 12px;">Version 1.50<br>Copyright &copy; MagnoliaGrowtopia. All rights reserved.</a><br>
+          <a style="color: rgb(150, 150, 150); font-size: 10px;">Growtopia Web Private Server Edition.</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fallback Popups styled with exact GTSetPlanner Overlay -->
+    <div id="enterFullScreenPopup" class="overlay" style="display:none;">
+      <div class="overlay-content">
+        <div class="growtopia-modal-header">
+          <span class="changelog-sprite">
+            <img src="/branding/favicon.png" alt="icon">
+          </span>
+          <h4>Fullscreen Mode</h4>
+        </div>
+        <p style="color: #fce6ba; font-size: 16px; margin: 10px 0;">
+          Please ensure your device is in landscape mode, then enter fullscreen.
+        </p>
+        <div class="growtopia-button" onclick="enterFullscreenMode()">Enter Fullscreen</div>
+      </div>
+    </div>
+
+    <div id="gameContainer">
+      <div class="textInputContainer">
+        <input class="textInput" id="textInput" type="text" enterkeyhint="done"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+      </div>
+      <canvas class="emscripten" id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+    </div>
+
+    <script src="WebLoaderData/ViewportLock.js?v=2702"></script>
+    <script src="WebLoaderData/BrandingAssets.js?v=2701"></script>
+    <script src="WebLoaderData/UIAssets.js?v=2701"></script>
+    <script src="WebLoaderData/ServerBranding.js?v=2702"></script>
+    <script src="WebLoaderData/GameSDK.js?v=2962"></script>
+    <script src="WebLoaderData/MagnoliaRecorder.js?v=5"></script>
+    <script src="WebLoaderData/FloatingPhysics.js?v=3"></script>
+    <script src="WebLoaderData/NativeSession.js?v=2723"></script>
+    <script src="WebLoaderData/NativeChatHeads.js?v=2711"></script>
+    <script src="WebLoaderData/NativeAutofill.js?v=2970"></script>
+    <script src="WebLoaderData/RmlUiEngine.js?v=26"></script>
+    <script src="WebLoaderData/ModernDialogUI.js?v=15"></script>
+    <script src="WebLoaderData/ModernSidebarHUD.js?v=17"></script>
+    <script src="WebLoaderData/GameInterstitial.js?v=2963"></script>
+    <script>
+      // A repeated refresh of a 325 MB client can make Chrome drop the WebGL
+      // context. When that happens this build draws a flat solid colour (the
+      // "yellow screen") and never recovers on its own, so report it and reload
+      // once instead of leaving the player staring at an empty page.
+      (function () {
+        var canvasEl = document.getElementById("canvas");
+        if (!canvasEl) return;
+        var KEY = "gt-webgl-recover";
+        var showNotice = function (text) {
+          var box = document.getElementById("webglNotice");
+          if (!box) {
+            box = document.createElement("div");
+            box.id = "webglNotice";
+            box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;" +
+              "background:rgba(0,0,0,0.82);color:#fff;font:600 18px/1.5 CenturyGothicBold,system-ui,sans-serif;" +
+              "text-align:center;padding:32px;white-space:pre-line;";
+            document.body.appendChild(box);
+          }
+          box.textContent = text;
+        };
+        var pendingRecover = null;
+        var recover = function (reason) {
+          // Do not reload a minimized/unfocused tab: Chrome may drop the GL
+          // context of a background client (especially with a second client
+          // open), and reloading it while hidden makes the whole browser look
+          // frozen. Remember it and recover when the player is back.
+          if (document.hidden) { pendingRecover = reason; return; }
+          var last = 0;
+          try { last = parseInt(sessionStorage.getItem(KEY) || "0", 10) || 0; } catch (e) {}
+          var now = Date.now();
+          if (now - last > 60000) {
+            try { sessionStorage.setItem(KEY, String(now)); } catch (e) {}
+            showNotice("Grafis browser ter-reset.\nMemuat ulang game...");
+            setTimeout(function () { location.reload(); }, 1200);
+          } else {
+            showNotice("Grafis browser kehabisan memori.\nTutup tab Growtopia lain, lalu tekan Ctrl+Shift+R sekali saja.");
+          }
+          console.warn("[Client] WebGL lost:", reason);
+        };
+        var retryRecover = function () {
+          if (!pendingRecover || document.hidden) return;
+          var reason = pendingRecover;
+          pendingRecover = null;
+          recover(reason);
+        };
+        document.addEventListener("visibilitychange", retryRecover);
+        window.addEventListener("focus", retryRecover);
+        canvasEl.addEventListener("webglcontextlost", function (e) {
+          e.preventDefault();
+          recover("context lost");
+        }, false);
+        canvasEl.addEventListener("webglcontextcreationerror", function (e) {
+          recover("creation error: " + (e && e.statusMessage ? e.statusMessage : "unknown"));
+        }, false);
+      })();
+    </script>
+  </body>
+</html>

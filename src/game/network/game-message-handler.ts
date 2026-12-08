@@ -15,6 +15,7 @@ import "./item-dialogs";
 import { handleChatInput } from "./chat-handler";
 import { openStore, handleStoreBuy } from "./store-handler";
 import { selfProfileDialog, otherProfileDialog } from "./profile-dialogs";
+import { openGetGrowIdDialog } from "../../services/gt-web/logon";
 
 function Quit(player: Player): void {
   player.disconnect();
@@ -300,7 +301,7 @@ export const GameMessageMap: Record<string, (player: Player, action: TextParser)
   on_use_door_tutorial: TutorialDoor,
   validate_world: Ignore,
   log: Ignore,
-  growid: Ignore,
+  growid: (player) => openGetGrowIdDialog(player),
   friends: Ignore,
   getDRAnimations: Ignore,
   dialog_action: Ignore,

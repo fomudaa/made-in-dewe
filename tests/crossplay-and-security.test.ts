@@ -15,8 +15,109 @@ import { generateDefaultWorld } from "../src/game/world/generation/default";
 import { World } from "../src/game/world/world";
 import { worldManager } from "../src/game/world/world-manager";
 import { startWebSocketGateway, type WebSocketGatewayHandle } from "../src/services/ws-gateway";
-import { decodeIncomingPacket, decodeVariantList, encodeTankPacket } from "../web/src/protocol/packets";
-import { parseWorldMapData } from "../web/src/protocol/world-parser";
+
+interface DecodedTank {
+  type: number;
+  netID: number;
+  flags: number;
+  itemID: number;
+  posX: number;
+  posY: number;
+  tileX: number;
+  tileY: number;
+  extraData: Uint8Array;
+}
+
+function decodeIncomingPacket(frame: Uint8Array): { kind: "tank"; tank: DecodedTank } | { kind: "other"; type: number } {
+  const buf = Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength);
+  if (buf.length < 4) return { kind: "other", type: 0 };
+  const packetType = buf.readUInt32LE(0);
+  if (packetType === PACKET_TYPE.GAME_PACKET && buf.length >= 60) {
+    const extLen = buf.readUInt32LE(56);
+    const extraData = buf.subarray(60, Math.min(buf.length, 60 + extLen));
+    return {
+      kind: "tank",
+      tank: {
+        type: buf[4] ?? 0,
+        netID: buf.readInt32LE(8),
+        flags: buf.readUInt32LE(16),
+        itemID: buf.readInt32LE(24),
+        posX: buf.readFloatLE(28),
+        posY: buf.readFloatLE(32),
+        tileX: buf.readInt32LE(48),
+        tileY: buf.readInt32LE(52),
+        extraData,
+      },
+    };
+  }
+  return { kind: "other", type: packetType };
+}
+
+function decodeVariantList(tank: DecodedTank): { name: string; netID: number; args: unknown[] } | null {
+  const buf = Buffer.from(tank.extraData.buffer, tank.extraData.byteOffset, tank.extraData.byteLength);
+  if (buf.length < 1) return null;
+  const count = buf[0] ?? 0;
+  let pos = 1;
+  const args: unknown[] = [];
+  for (let i = 0; i < count; i++) {
+    if (pos + 2 > buf.length) return null;
+    const type = buf[pos + 1] ?? 0;
+    pos += 2;
+    if (type === 1) {
+      args.push(buf.readFloatLE(pos));
+      pos += 4;
+    } else if (type === 2) {
+      const len = buf.readUInt32LE(pos);
+      pos += 4;
+      args.push(buf.toString("utf8", pos, pos + len));
+      pos += len;
+    } else if (type === 3) {
+      args.push([buf.readFloatLE(pos), buf.readFloatLE(pos + 4)]);
+      pos += 8;
+    } else if (type === 4) {
+      args.push([buf.readFloatLE(pos), buf.readFloatLE(pos + 4), buf.readFloatLE(pos + 8)]);
+      pos += 12;
+    } else if (type === 5) {
+      args.push(buf.readUInt32LE(pos));
+      pos += 4;
+    } else if (type === 9) {
+      args.push(buf.readInt32LE(pos));
+      pos += 4;
+    } else if (type === 10) {
+      args.push(Number(buf.readBigInt64LE(pos)));
+      pos += 8;
+    } else {
+      return null;
+    }
+  }
+  const name = typeof args[0] === "string" ? args[0] : "";
+  return { name, netID: tank.netID, args: args.slice(1) };
+}
+
+function encodeTankPacket(fields: {
+  type: number;
+  netID?: number;
+  flags?: number;
+  itemID?: number;
+  posX?: number;
+  posY?: number;
+  speedX?: number;
+  speedY?: number;
+  tileX?: number;
+  tileY?: number;
+}): Buffer {
+  return GameUpdatePacket.create(fields).parse()!;
+}
+
+function parseWorldMapData(ext: Uint8Array): { version: number; name: string; width: number; height: number } {
+  const buf = Buffer.from(ext.buffer, ext.byteOffset, ext.byteLength);
+  const version = buf.readUInt16LE(0);
+  const nameLen = buf.readUInt16LE(6);
+  const name = buf.toString("utf8", 8, 8 + nameLen);
+  const width = buf.readUInt32LE(8 + nameLen);
+  const height = buf.readUInt32LE(12 + nameLen);
+  return { version, name, width, height };
+}
 
 function makeRecord(id: number, name: string, displayName: string): PlayerRecord {
   const now = new Date().toISOString();
