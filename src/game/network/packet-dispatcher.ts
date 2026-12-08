@@ -134,7 +134,12 @@ export async function dispatchIncomingPacket(
 
   // In-game protocol inspection during development: text packets only,
   // game packets (movement) arrive many times per second and would flood the console.
-  if (isDevelopment() && type !== PACKET_TYPE.GAME_PACKET && player.hasStateStatus(PlayerStateFlags.IN_GAME)) {
+  if (
+    isDevelopment() &&
+    player.peer.transport !== "ws" &&
+    type !== PACKET_TYPE.GAME_PACKET &&
+    player.hasStateStatus(PlayerStateFlags.IN_GAME)
+  ) {
     const packetTypeName = PACKET_TYPE[type] ?? "UNKNOWN";
     player.variants.sendOnConsoleMessage(
       new TextColor().dev("[DEBUG] ").white("Packet: ").yellow(packetTypeName).lightGray(` (${type})`).str(),

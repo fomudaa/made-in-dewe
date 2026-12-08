@@ -13,7 +13,7 @@ import { GameUpdatePacket } from "../src/game/packets/game-packet";
 import { int32, int64, Variant } from "../src/game/packets/variants";
 import { Player, PlayerStateFlags } from "../src/game/player";
 import { serverManager } from "../src/game/server/server-manager";
-import { ITEM_ID, TileFlags } from "../src/game/world/constants";
+import { ITEM_ID, TileFlags, WEATHER_CLEAR } from "../src/game/world/constants";
 import { generateDefaultWorld } from "../src/game/world/generation/default";
 import { World } from "../src/game/world/world";
 import { worldManager } from "../src/game/world/world-manager";
@@ -425,6 +425,26 @@ describe("Copied gt-localhost WASM client wired to GrowServer + growserver-cache
     rawSign.writeInt32LE(-1, 13);
     const convSign = convertSingleTileV25ToV4(rawSign, 0, rawSign.length)!;
     expect(convSign.bytes.readUInt32LE(13)).toBe(0);
+
+    // Default generated worlds match normal Growtopia without surface water tiles
+    expect(world.data.blocks.some((b) => (b.flags & TileFlags.WATER) !== 0)).toBe(false);
+
+    // v4 weather tail maps WEATHER_CLEAR (41) -> sunny sky (0) so ReGrowtopia 1.50 renders hills/clouds/sun
+    expect(v4.readUInt16LE(v4.length - 6)).toBe(0);
+    expect(v4.readUInt16LE(v4.length - 2)).toBe(0);
+
+    // OnSetCurrentWeather(41) -> 0, while non-clear weather IDs (e.g. 2 = Night) pass through
+    const clearWeatherTank = Variant.from("OnSetCurrentWeather", WEATHER_CLEAR).parse()!;
+    const adaptedClearWeather = adaptOutgoingPacketForV150(clearWeatherTank, guestCtx)!;
+    const clearArgs = parseVariantArgs(adaptedClearWeather)!;
+    expect(clearArgs[0]?.value).toBe("OnSetCurrentWeather");
+    expect(clearArgs[1]?.value).toBe(0);
+
+    const nightWeatherTank = Variant.from("OnSetCurrentWeather", 2).parse()!;
+    const adaptedNightWeather = adaptOutgoingPacketForV150(nightWeatherTank, guestCtx)!;
+    const nightArgs = parseVariantArgs(adaptedNightWeather)!;
+    expect(nightArgs[0]?.value).toBe("OnSetCurrentWeather");
+    expect(nightArgs[1]?.value).toBe(2);
 
     // 7. SEND_ITEM_DATABASE_DATA swaps in v18 compressed buffer
     const itemTank = GameUpdatePacket.from({

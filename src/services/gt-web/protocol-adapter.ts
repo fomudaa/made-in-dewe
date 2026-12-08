@@ -1,6 +1,6 @@
 import { PACKET_TYPE, TANK_PACKET_FLAGS, TANK_PACKET_TYPE } from "../../constants";
 import { payloadToBytes, type OutgoingPayload, type TransportKind, type TransportPeer } from "../../game/network/transport";
-import { TileFlags, WORLD_DATA_VERSION } from "../../game/world/constants";
+import { TileFlags, WEATHER_CLEAR, WORLD_DATA_VERSION } from "../../game/world/constants";
 import type { ENetServerPeer } from "./enet-peer";
 import type { ItemsV18Bundle } from "./items-v18";
 
@@ -500,13 +500,21 @@ export function convertWorldMapV25ToV4(ext: Buffer): Buffer {
   // Weather tail: v4 expects 6 bytes (baseWeather u16, 0 u16, activeWeather u16)
   const weatherTail = Buffer.alloc(6);
   if (pos + 6 <= ext.length) {
-    weatherTail.writeUInt16LE(ext.readUInt16LE(pos), 0);
+    weatherTail.writeUInt16LE(mapWeatherIdForV150(ext.readUInt16LE(pos)) & 0xffff, 0);
     weatherTail.writeUInt16LE(0, 2);
-    weatherTail.writeUInt16LE(ext.readUInt16LE(pos + 4), 4);
+    weatherTail.writeUInt16LE(mapWeatherIdForV150(ext.readUInt16LE(pos + 4)) & 0xffff, 4);
   }
   chunks.push(weatherTail);
 
   return Buffer.concat(chunks);
+}
+
+/**
+ * ReGrowtopia 1.50 (proto=209) renders GrowServer's `WEATHER_CLEAR` (41) as a
+ * blank cyan sky with falling dirt blocks; classic sunny sky is weather `0`.
+ */
+export function mapWeatherIdForV150(weatherId: number): number {
+  return weatherId === WEATHER_CLEAR ? 0 : weatherId;
 }
 
 /** Converts a `SEND_TILE_UPDATE_DATA_MULTIPLE` extended payload from v0x19 to v4 tiles. */
@@ -597,6 +605,20 @@ function adaptVariantCallForV150(tank: Buffer, ctx: V150AdapterContext): Buffer 
           variantStringArg(3, ""),
         ]);
         return rebuildTankWithExtra(tank, patched);
+      }
+      return tank;
+    }
+
+    case "OnSetCurrentWeather": {
+      const wArg = args[1];
+      if (wArg && (wArg.type === VAR_INT32 || wArg.type === VAR_UINT32) && wArg.data.length === 4) {
+        const rawId = wArg.type === VAR_UINT32 ? wArg.data.readUInt32LE(0) : wArg.data.readInt32LE(0);
+        const mappedId = mapWeatherIdForV150(rawId);
+        if (mappedId !== rawId) {
+          const patchedArgs = [...args];
+          patchedArgs[1] = variantI32Arg(1, mappedId);
+          return rebuildTankWithExtra(tank, encodeVariantList(patchedArgs));
+        }
       }
       return tank;
     }
