@@ -14,7 +14,8 @@
     "dev:caddy": "bun run src/scripts/caddy.ts run --config configs/caddy/Caddyfile.dev",
     "caddy:start": "bun run src/scripts/caddy.ts start --config configs/caddy/Caddyfile.dev",
     "caddy:stop": "bun run src/scripts/caddy.ts stop",
-    "dev": "bun run src/scripts/dev.ts",
+    "dev": "WEB_CLIENT=1 WEB_PORT=3000 bun run src/index.ts",
+    "dev:native": "bun run src/scripts/dev.ts",
     "setup": "bun run src/scripts/setup.ts",
     "setup:caddy": "bun run src/scripts/setup.ts --with-caddy",
     "generate:wiki": "bun run src/scripts/generate-wiki.ts",
@@ -23,7 +24,8 @@
     "build": "bun build src/index.ts --target=bun --outdir ./dist",
     "build:assets": "bun run src/scripts/build-assets.ts",
     "compile": "bun build src/index.ts --compile --target=bun --outfile ./dist/growserver",
-    "build:compile": "bun run compile"
+    "build:compile": "bun run compile",
+    "lint": "bunx tsc --noEmit"
   },
   "keywords": [],
   "author": "JadlionHD <hendra@jad.li>",

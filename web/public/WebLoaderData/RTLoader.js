@@ -1668,9 +1668,7 @@ var loaderEl = document.getElementById("loader");
 var wsProto = window.location.protocol === "https:" ? "wss://" : "ws://";
 
 var LOCAL_CLIENT_DATA_URL = "/client/client.data?asset=discord-20261125";
-var preferLocalClientData =
-  globalThis.LOCAL_CLIENT_DATA_AVAILABLE === true &&
-  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname === "::1");
+var preferLocalClientData = globalThis.LOCAL_CLIENT_DATA_AVAILABLE === true;
 
 var Module = {
   // Avoid a second 326 MiB IndexedDB copy of the package; native save data still uses IDBFS.
@@ -2029,7 +2027,7 @@ window.handleCustomServerPackets = handleCustomServerPackets;
 
 // Do not start Emscripten until the required local files are present.
 // Without this, a failed data request leaves the user at an endless spinner.
-function showClientStartupError(message) {
+function showClientStartupError(message, showNewTabLink) {
   var loader = document.getElementById("loader");
   if (!loader) return;
   loader.style.display = "flex";
@@ -2043,7 +2041,18 @@ function showClientStartupError(message) {
   if (progress) progress.style.display = "none";
   if (text) {
     text.style.cssText = "white-space:pre-line;max-width:800px;padding:20px;font-size:17px;line-height:1.5;color:#fff";
-    text.textContent = "Client belum siap:\n" + message + "\n\nLihat PATCH_README.md, lalu refresh halaman.";
+    text.textContent = showNewTabLink ? message : ("Client belum siap:\n" + message + "\n\nRefresh halaman jika masalah berlanjut.");
+    if (showNewTabLink && !document.getElementById("openNewTabBtn")) {
+      var btn = document.createElement("a");
+      btn.id = "openNewTabBtn";
+      btn.className = "growtopia-button";
+      btn.href = window.location.href;
+      btn.target = "_blank";
+      btn.rel = "noopener noreferrer";
+      btn.textContent = "Open Game in New Tab";
+      btn.style.marginTop = "16px";
+      text.parentNode.insertBefore(btn, text.nextSibling);
+    }
   }
 }
 window.addEventListener("unhandledrejection", function (event) {
@@ -2051,6 +2060,13 @@ window.addEventListener("unhandledrejection", function (event) {
 });
 (async function bootLocalClient() {
   try {
+    if (typeof SharedArrayBuffer === "undefined") {
+      showClientStartupError(
+        "Preview iframe membatasi SharedArrayBuffer untuk WebAssembly multi-thread.\nKlik tombol di bawah untuk membuka GrowServer langsung di tab baru:",
+        true
+      );
+      return;
+    }
     var response = await fetch("/api/client-readiness", {cache:"no-store", signal:AbortSignal.timeout(60000)});
     var status = await response.json();
     if (!response.ok || !status.ready) { showClientStartupError((status.issues || ["Pemeriksaan client gagal."]).join("\n")); return; }

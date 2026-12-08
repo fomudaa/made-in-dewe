@@ -40,9 +40,11 @@ export function getLowestPowerOf2(n: number) {
   return 1 << (32 - Math.clz32(n - 1));
 }
 
-export function protonSDKHash(chunk: number[]): number {
+export function protonSDKHash(chunk: number[] | Uint8Array): number {
   let hash = 0x55555555;
-  chunk.forEach((x) => (hash = (hash >>> 27) + (hash << 5) + x));
+  for (let i = 0, len = chunk.length; i < len; i++) {
+    hash = (hash >>> 27) + (hash << 5) + chunk[i]!;
+  }
   return hash >>> 0;
 }
 

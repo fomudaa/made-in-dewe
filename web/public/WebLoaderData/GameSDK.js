@@ -282,7 +282,18 @@
     WrappedWebSocket.CLOSING = NativeWS.CLOSING;
     WrappedWebSocket.CLOSED = NativeWS.CLOSED;
     WrappedWebSocket._gtSdkWrapped = true;
-    global.WebSocket = WrappedWebSocket;
+    try {
+      Object.defineProperty(global, "WebSocket", {
+        configurable: true,
+        writable: true,
+        enumerable: true,
+        value: WrappedWebSocket,
+      });
+    } catch (_err) {
+      try {
+        global.WebSocket = WrappedWebSocket;
+      } catch (_err2) {}
+    }
   })();
 
   // --------------------------------------------------------------------------

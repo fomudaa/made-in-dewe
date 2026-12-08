@@ -135,14 +135,14 @@ export function registerGtWebRoutes(app: Hono, options: GtWebRoutesOptions = {})
   let cachedBannerBytes: Buffer | null = null;
 
   // Cross-origin isolation headers matching gt-localhost/server/https/routes.ts.
-  // Skips COOP/COEP when embedded inside an iframe (such as live preview frames).
+  // Skips COOP inside an iframe while keeping COEP credentialless so SharedArrayBuffer works when permitted.
   app.use("*", async (c, next) => {
     await next();
     const fetchDest = c.req.header("sec-fetch-dest");
     if (fetchDest !== "iframe") {
       c.header("Cross-Origin-Opener-Policy", "same-origin");
-      c.header("Cross-Origin-Embedder-Policy", "credentialless");
     }
+    c.header("Cross-Origin-Embedder-Policy", "credentialless");
     c.header("Cross-Origin-Resource-Policy", "cross-origin");
   });
 
@@ -486,9 +486,13 @@ export function registerGtWebRoutes(app: Hono, options: GtWebRoutesOptions = {})
       }
     }
 
-    // 3. GrowServer's v5.62 cache (`growserver-cache/public/growtopia/*`) with audio `.wav` -> `.ogg` & XML renderer fallback
+    // 3. GrowServer's v5.62 cache (`growserver-cache/public/growtopia/*`) with audio `.wav`/`.mp3` -> `.ogg` & XML renderer fallback
     const candidates = [relPosix];
-    if (relPosix.endsWith(".wav")) {
+    if (relPosix.endsWith(".mp3")) {
+      const baseNoExt = posix.basename(relPosix, ".mp3");
+      candidates.push(`audio/ogg/${baseNoExt}.ogg`);
+      candidates.push(relPosix.slice(0, -4) + ".ogg");
+    } else if (relPosix.endsWith(".wav")) {
       candidates.push(relPosix.slice(0, -4) + ".ogg");
     } else if (relPosix.endsWith(".xml") && !relPosix.startsWith("GameData/")) {
       const baseName = posix.basename(relPosix);
@@ -552,16 +556,26 @@ export function registerGtWebRoutes(app: Hono, options: GtWebRoutesOptions = {})
     } catch {
       return c.text("Bad Request", 400);
     }
-    const cacheHit = resolveSafeSubpath(paths.cdnCacheDir, decodedRel);
-    if (cacheHit && existsSync(cacheHit)) {
-      const st = await stat(cacheHit);
-      if (st.isFile() && st.size > 0) {
-        const data = await readFile(cacheHit);
-        return c.body(new Uint8Array(data), 200, {
-          "Content-Type": getGtMimeType(cacheHit),
-          "Content-Length": String(data.byteLength),
-          "Cache-Control": "public, max-age=3600",
-        });
+    const gtCandidates = [decodedRel];
+    if (decodedRel.endsWith(".mp3")) {
+      const baseNoExt = posix.basename(decodedRel, ".mp3");
+      gtCandidates.push(`audio/ogg/${baseNoExt}.ogg`);
+      gtCandidates.push(decodedRel.slice(0, -4) + ".ogg");
+    } else if (decodedRel.endsWith(".wav")) {
+      gtCandidates.push(decodedRel.slice(0, -4) + ".ogg");
+    }
+    for (const candidate of gtCandidates) {
+      const cacheHit = resolveSafeSubpath(paths.cdnCacheDir, candidate);
+      if (cacheHit && existsSync(cacheHit)) {
+        const st = await stat(cacheHit);
+        if (st.isFile() && st.size > 0) {
+          const data = await readFile(cacheHit);
+          return c.body(new Uint8Array(data), 200, {
+            "Content-Type": getGtMimeType(cacheHit),
+            "Content-Length": String(data.byteLength),
+            "Cache-Control": "public, max-age=3600",
+          });
+        }
       }
     }
     return c.text("Not Found", 404);

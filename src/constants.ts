@@ -50,7 +50,7 @@ export function isWebClientEnabled(): boolean {
 export const WEB = {
   HOST: "0.0.0.0",
   get PORT(): number {
-    return envInt("WEB_WS_PORT", envInt("WEB_PORT", 17903));
+    return envInt("WEB_WS_PORT", envInt("WEB_PORT", envInt("PORT", 17903)));
   },
   WS_PATH: "/ws",
   ENET_PATH: "/enet",

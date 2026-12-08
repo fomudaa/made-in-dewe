@@ -68,13 +68,14 @@
   }else if(!shouldPause()&&paused){stopWake();paused=false;release();if(loop?.func&&!g.ABORT)loop.resume();}
  }
  const Base=g.WebSocket;
- if(Base)g.WebSocket=class extends Base{constructor(url,protocols){super(url,...(protocols===undefined?[]:[protocols]));
+ if(Base){const WrappedNativeWS=class extends Base{constructor(url,protocols){super(url,...(protocols===undefined?[]:[protocols]));
    let game=false;try{game=new URL(String(url),location.href).pathname==='/enet';}catch(_){}
    if(!game)return;sockets.add(this);this.addEventListener('open',announce);this.addEventListener('close',()=>sockets.delete(this));
    // Hidden timers are throttled by Chrome. Process each arriving socket frame
    // immediately so the native loop stays drained instead of building a burst.
    this.addEventListener('message',()=>{if(paused)tick(true);});
  }};
+ try{Object.defineProperty(g,'WebSocket',{configurable:true,writable:true,enumerable:true,value:WrappedNativeWS});}catch(_){try{g.WebSocket=WrappedNativeWS;}catch(_2){}}}
  function changed(){if(document.hidden||!document.hasFocus()){
    release();
    // Drain already-queued foreground input/releases BEFORE the presence frame.

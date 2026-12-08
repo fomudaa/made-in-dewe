@@ -1,0 +1,9 @@
+{
+  "name": "GrowServer Cache",
+  "description": "GrowServer cache and asset server for Growtopia game data, audio, renderers, and game assets.",
+  "version": "1.0.0",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

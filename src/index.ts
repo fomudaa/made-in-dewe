@@ -90,7 +90,10 @@ async function startServer(): Promise<void> {
   try {
     if (await isInitialSetupNeeded()) {
       logger.info("clean environment detected, executing first-time setup");
-      await runSetup({ skipWiki: false, destroyDbOnFinish: false });
+      await runSetup({
+        skipWiki: isWebClientEnabled() || process.env.SKIP_WIKI === "1",
+        destroyDbOnFinish: false,
+      });
     } else {
       // Initialize & migrate database
       await runMigrations();

@@ -10,6 +10,60 @@ const V150_SETTINGS =
   "proto=209|choosemusic=audio/mp3/about_theme.mp3|activeholiday=0|wing_week_day=0|server_tick=1000|clash_active=0|drop_lavacheck_faster=1|isPayingUser=1|usingStoreNavigation=1|enableInventoryTab=1|bigBackpack=1|reprotocol=3|";
 const V150_ANTICHEAT = "cc.cz.madkite.freedom org.aqua.gg";
 
+const CREATIVE_WASM_XOR_KEY = Buffer.from("-_-.PAWG69420.-_-", "ascii");
+const VANILLA_GT_XOR_KEY = Buffer.from("PBG892FXX982ABC*\0", "ascii");
+const CREATIVE_HDR_MASK = CREATIVE_WASM_XOR_KEY.readUInt32LE(0);
+const VANILLA_HDR_MASK = VANILLA_GT_XOR_KEY.readUInt32LE(0);
+
+function isSupportedClientPacketType(t: number): boolean {
+  return (
+    t === PACKET_TYPE.GENERIC_TEXT ||
+    t === PACKET_TYPE.GAME_MESSAGE ||
+    t === PACKET_TYPE.GAME_PACKET
+  );
+}
+
+function xorDecodeWithKey(src: Buffer, key: Buffer): Buffer {
+  const out = Buffer.allocUnsafe(src.length);
+  const klen = key.length;
+  for (let i = 0; i < src.length; i++) {
+    out[i] = src[i]! ^ key[i % klen]!;
+  }
+  return out;
+}
+
+/**
+ * Decodes an incoming ReGrowtopia 1.50 WASM packet (`SendPacket` / `SendPacketRaw`
+ * XOR-encoded with `"-_-.PAWG69420.-_-"`, vanilla `"PBG892FXX982ABC*\0"`, or plaintext)
+ * and zeroes the uninitialized trailing byte on text packets (`Func #1769` quirk).
+ */
+export function decodeGtWasmClientPayload(rawPayload: Uint8Array): Buffer | null {
+  const src = Buffer.isBuffer(rawPayload)
+    ? rawPayload
+    : Buffer.from(rawPayload.buffer, rawPayload.byteOffset, rawPayload.byteLength);
+  if (src.length < 4) return null;
+
+  const rawHdr = src.readUInt32LE(0);
+  let decoded: Buffer | null = null;
+  if (isSupportedClientPacketType(rawHdr)) {
+    decoded = Buffer.from(src);
+  } else if (isSupportedClientPacketType((rawHdr ^ CREATIVE_HDR_MASK) >>> 0)) {
+    decoded = xorDecodeWithKey(src, CREATIVE_WASM_XOR_KEY);
+  } else if (isSupportedClientPacketType((rawHdr ^ VANILLA_HDR_MASK) >>> 0)) {
+    decoded = xorDecodeWithKey(src, VANILLA_GT_XOR_KEY);
+  }
+
+  if (!decoded) return null;
+  const msgType = decoded.readUInt32LE(0);
+  if (
+    (msgType === PACKET_TYPE.GENERIC_TEXT || msgType === PACKET_TYPE.GAME_MESSAGE) &&
+    decoded.length >= 5
+  ) {
+    decoded[decoded.length - 1] = 0;
+  }
+  return decoded;
+}
+
 const I32_MIN = -2147483648n;
 const I32_MAX = 2147483647n;
 

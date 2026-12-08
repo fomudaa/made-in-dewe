@@ -14,7 +14,7 @@ import { resolveGtWebPaths } from "./gt-web/config";
 import { ENET_PROTOCOL_MAXIMUM_PEER_ID, ENetServerPeer } from "./gt-web/enet-peer";
 import { getActiveItemsV18 } from "./gt-web/items-v18";
 import { ensureGrowIdDialogRegistered, handleGtWasmLogon } from "./gt-web/logon";
-import { GtWasmTransportPeer } from "./gt-web/protocol-adapter";
+import { decodeGtWasmClientPayload, GtWasmTransportPeer } from "./gt-web/protocol-adapter";
 import { buildGrowServerCacheDirs } from "./gt-web/routes";
 
 interface ActiveWsConnection {
@@ -159,6 +159,7 @@ export function startWebSocketGateway(options: WebSocketGatewayOptions = {}): We
   const server = Bun.serve<WsSocketData>({
     hostname: host,
     port: configuredPort,
+    idleTimeout: 120,
     async fetch(req, srv) {
       const url = new URL(req.url);
 
@@ -270,12 +271,15 @@ export function startWebSocketGateway(options: WebSocketGatewayOptions = {}): We
                 if (!entry || entry.cleanedUp) return;
                 ep.sendPacket(0, Buffer.from(HELLO_PAYLOAD), true, false);
               },
-              onReceive: (_ep, _channelId, payload) => {
+              onReceive: (_ep, _channelId, rawPayload) => {
                 const entry = connections.get(peerId);
                 if (!entry || entry.cleanedUp) return;
                 const recvNow = Date.now();
                 entry.lastSeenAt = recvNow;
                 entry.peer.lastPongAt = recvNow;
+
+                const payload = decodeGtWasmClientPayload(rawPayload);
+                if (!payload) return;
 
                 const check = entry.guard.checkFrame(payload, recvNow);
                 if (!check.ok) {

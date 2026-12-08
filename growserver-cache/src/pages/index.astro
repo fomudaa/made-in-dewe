@@ -1,13 +1,665 @@
 ---
-// import Welcome from '../components/Welcome.astro';
-// import Layout from '../layouts/Layout.astro';
+// GrowServer Cache & Asset Server — Dashboard & Asset Explorer
+const stats = {
+  sfxCount: 416,
+  musicCount: 6,
+  gameDataCount: 553,
+  cacheVersion: "v5.62",
+  protocol: "209 (v18) / 216 (v27)",
+};
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const popularSounds = [
+  { name: "Gem Pickup", path: "/growtopia/audio/gem_pickup.wav", category: "SFX" },
+  { name: "Level Up", path: "/growtopia/audio/levelup.wav", category: "SFX" },
+  { name: "Achievement", path: "/growtopia/audio/achievement.wav", category: "SFX" },
+  { name: "Cash Register", path: "/growtopia/audio/cash_register.wav", category: "SFX" },
+  { name: "Door Open", path: "/growtopia/audio/door_open.wav", category: "SFX" },
+  { name: "Door Shut", path: "/growtopia/audio/door_shut.wav", category: "SFX" },
+  { name: "Object Collect", path: "/growtopia/audio/object_collect.wav", category: "SFX" },
+  { name: "Hit", path: "/growtopia/audio/hit.wav", category: "SFX" },
+  { name: "Laser", path: "/growtopia/audio/laser.wav", category: "SFX" },
+  { name: "Explode", path: "/growtopia/audio/explode.wav", category: "SFX" },
+  { name: "Magic", path: "/growtopia/audio/magic.wav", category: "SFX" },
+  { name: "Click 8-Bit", path: "/growtopia/audio/click_8bit.wav", category: "SFX" },
+  { name: "Coin Flip", path: "/growtopia/audio/coin_flip.wav", category: "SFX" },
+  { name: "Freeze", path: "/growtopia/audio/freeze.wav", category: "SFX" },
+  { name: "Piano C (Note 0)", path: "/growtopia/audio/notes/piano_0.wav", category: "Notes" },
+  { name: "Piano G (Note 7)", path: "/growtopia/audio/notes/piano_7.wav", category: "Notes" },
+  { name: "Bass Note 0", path: "/growtopia/audio/notes/bass_0.wav", category: "Notes" },
+  { name: "Electric Guitar 0", path: "/growtopia/audio/notes/electric_guitar_0.wav", category: "Notes" },
+  { name: "Spanish Guitar 0", path: "/growtopia/audio/notes/spanish_guitar_0.wav", category: "Notes" },
+  { name: "Flute 0", path: "/growtopia/audio/notes/flute_0.wav", category: "Notes" },
+  { name: "Sax 0", path: "/growtopia/audio/notes/sax_0.wav", category: "Notes" },
+  { name: "About Theme Loop", path: "/growtopia/audio/ogg/about_theme.ogg", category: "Music" },
+  { name: "Bar Music", path: "/growtopia/audio/ogg/bar_music.ogg", category: "Music" },
+  { name: "Battle Theme Loop", path: "/growtopia/audio/ogg/battle_theme_loop.ogg", category: "Music" }
+];
+
+const configFiles = [
+  { name: "AuctionSystemConfig.yaml", path: "/growtopia/GameData/Configs/AuctionSystemConfig.yaml", type: "YAML" },
+  { name: "Hints.yaml", path: "/growtopia/GameData/Configs/Hints.yaml", type: "YAML" },
+  { name: "Notifications.yaml", path: "/growtopia/GameData/Configs/Notifications.yaml", type: "YAML" },
+  { name: "WeatherTypes.yaml", path: "/growtopia/GameData/Configs/WeatherTypes.yaml", type: "YAML" },
+  { name: "SeedDiary.yaml", path: "/growtopia/GameData/Configs/SeedDiary.yaml", type: "YAML" },
+  { name: "FeatureEnableFlags.yaml", path: "/growtopia/GameData/Configs/FeatureEnableFlags.yaml", type: "YAML" },
+  { name: "GameplayFeaturesConfig.yaml", path: "/growtopia/GameData/Configs/GameplayFeaturesConfig.yaml", type: "YAML" },
+  { name: "QuestlineRefresher.yaml", path: "/growtopia/GameData/Configs/QuestlineRefresher.yaml", type: "YAML" }
+];
+
+const rendererCategories = [
+  { name: "Item Renderers", count: 247, icon: "⚔️", sample: "WingsOfInfinity.xml" },
+  { name: "Tile Renderers", count: 20, icon: "🧱", sample: "ConveyorBlock.xml" },
+  { name: "Weather Renderers", count: 14, icon: "⛅", sample: "ParadiseCity.xml" },
+  { name: "NPC Renderers", count: 32, icon: "👾", sample: "DiamondDestructoBoss.xml" },
+  { name: "World Renderers", count: 30, icon: "🌍", sample: "BladeSlash.xml" },
+  { name: "UI RML & RCSS", count: 97, icon: "🖥️", sample: "BaseStyles.rcss" }
+];
 ---
 
-<!-- 
-<Layout>
-	<Welcome />
-</Layout> -->
-<div>Hello world</div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrowServer Cache — Growtopia Game Asset & Data CDN</title>
+  <meta name="description" content="High performance asset cache and CDN server for Growtopia private servers, serving audio, configs, renderers and game data." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌳</text></svg>" />
+  <style>
+    :root {
+      --bg-main: #0b0f19;
+      --bg-card: #131c2e;
+      --bg-card-hover: #1a2740;
+      --border-color: #24344d;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-green: #10b981;
+      --accent-cyan: #06b6d4;
+      --accent-amber: #f59e0b;
+      --accent-purple: #8b5cf6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border-color);
+      background: rgba(11, 15, 25, 0.85);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      font-size: 1.25rem;
+      letter-spacing: -0.025em;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-pulse {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 9999px;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 2rem 0 3rem;
+    }
+
+    .hero h1 {
+      font-size: 2.75rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, #ffffff 30%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 3rem;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 1.25rem;
+      text-align: center;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+    }
+
+    .stat-val {
+      font-size: 2.25rem;
+      font-weight: 800;
+      color: #38bdf8;
+      margin-bottom: 0.25rem;
+    }
+
+    .stat-lbl {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .search-box {
+      background: rgba(11, 15, 25, 0.6);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      min-width: 260px;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: #38bdf8;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .filter-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 0.4rem 0.875rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.825rem;
+      transition: all 0.2s;
+    }
+
+    .filter-btn.active, .filter-btn:hover {
+      background: #0284c7;
+      color: #fff;
+      border-color: #0284c7;
+    }
+
+    .sound-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .sound-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      background: rgba(11, 15, 25, 0.5);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      cursor: pointer;
+      font-size: 0.875rem;
+      text-align: left;
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+
+    .sound-btn:hover {
+      background: var(--bg-card-hover);
+      border-color: #06b6d4;
+      transform: translateY(-1px);
+    }
+
+    .sound-btn.playing {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: #06b6d4;
+    }
+
+    .sound-tag {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+    }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .cat-card {
+      background: rgba(11, 15, 25, 0.5);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .cat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+
+    .cat-sample {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-family: monospace;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .code-box {
+      background: #060911;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: #38bdf8;
+      overflow-x: auto;
+      margin-top: 0.75rem;
+    }
+
+    .endpoint-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.875rem;
+    }
+
+    .endpoint-row:last-child {
+      border-bottom: none;
+    }
+
+    .endpoint-url {
+      font-family: monospace;
+      color: #34d399;
+    }
+
+    .endpoint-desc {
+      color: var(--text-muted);
+    }
+
+    .player-dock {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #1e293b;
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 0.875rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+    }
+
+    .wave {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 16px;
+    }
+
+    .wave span {
+      width: 3px;
+      background: #38bdf8;
+      border-radius: 2px;
+      animation: bounce 0.6s infinite alternate;
+    }
+
+    .wave span:nth-child(2) { animation-delay: 0.15s; }
+    .wave span:nth-child(3) { animation-delay: 0.3s; }
+    .wave span:nth-child(4) { animation-delay: 0.45s; }
+
+    @keyframes bounce {
+      from { height: 4px; }
+      to { height: 16px; }
+    }
+
+    footer {
+      border-top: 1px solid var(--border-color);
+      padding: 2rem 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span>🌳</span>
+      <span>GrowServer Cache</span>
+    </div>
+    <div class="badge">
+      <span class="status-pulse"></span>
+      <span>CDN Operational • Port 3000</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero">
+      <h1>Growtopia Asset Cache & CDN</h1>
+      <p>High performance static caching service and developer inspector for GrowServer sound banks, game configs, renderers, and UI templates.</p>
+    </div>
+
+    <!-- Statistics -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val">{stats.sfxCount}</div>
+        <div class="stat-lbl">Audio Effects & Notes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">{stats.musicCount}</div>
+        <div class="stat-lbl">OGG Background Tracks</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">{stats.gameDataCount}</div>
+        <div class="stat-lbl">GameData Definitions</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">{stats.cacheVersion}</div>
+        <div class="stat-lbl">Growtopia Cache Version</div>
+      </div>
+    </div>
+
+    <!-- Interactive Soundboard -->
+    <div class="card">
+      <div class="section-title">
+        <span>🔊</span>
+        <span>Interactive Soundboard & SFX Inspector</span>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="soundSearch" class="search-box" placeholder="Search sounds (e.g. gem, door, guitar)..." />
+        <div class="btn-group">
+          <button class="filter-btn active" data-filter="all">All ({popularSounds.length})</button>
+          <button class="filter-btn" data-filter="SFX">SFX</button>
+          <button class="filter-btn" data-filter="Notes">Notes</button>
+          <button class="filter-btn" data-filter="Music">Music</button>
+        </div>
+      </div>
+
+      <div class="sound-grid" id="soundGrid">
+        {popularSounds.map(s => (
+          <button class="sound-btn" data-path={s.path} data-cat={s.category} data-name={s.name.toLowerCase()}>
+            <span>{s.name}</span>
+            <span class="sound-tag">{s.category}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <!-- GameData Categories -->
+    <div class="card">
+      <div class="section-title">
+        <span>📦</span>
+        <span>GameData Renderers & XML Templates</span>
+      </div>
+      <div class="category-grid">
+        {rendererCategories.map(cat => (
+          <div class="cat-card">
+            <div class="cat-head">
+              <span>{cat.icon} {cat.name}</span>
+              <span class="badge">{cat.count} files</span>
+            </div>
+            <div class="cat-sample">Sample: {cat.sample}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- Configurations & System Data -->
+    <div class="card">
+      <div class="section-title">
+        <span>⚙️</span>
+        <span>Game Configurations & System YAML</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem;">
+        {configFiles.map(cfg => (
+          <a href={cfg.path} target="_blank" style="text-decoration: none; color: inherit;">
+            <div class="cat-card" style="cursor: pointer; hover: border-color: #38bdf8;">
+              <div class="cat-head">
+                <span style="font-size: 0.85rem;">📄 {cfg.name}</span>
+                <span class="sound-tag">{cfg.type}</span>
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <!-- CDN Endpoints & Integration -->
+    <div class="card">
+      <div class="section-title">
+        <span>🌐</span>
+        <span>CDN Proxy & GameServer Routing</span>
+      </div>
+      <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: 0.9rem;">
+        GrowServer and the Web Client resolve asset URLs using this cache daemon. Caddy and internal services can map requests directly:
+      </p>
+
+      <div style="background: rgba(11, 15, 25, 0.6); border: 1px solid var(--border-color); border-radius: 8px;">
+        <div class="endpoint-row">
+          <span class="endpoint-url">GET /growtopia/audio/:filename.wav</span>
+          <span class="endpoint-desc">Sound effect & instrument WAV files</span>
+        </div>
+        <div class="endpoint-row">
+          <span class="endpoint-url">GET /growtopia/audio/ogg/:filename.ogg</span>
+          <span class="endpoint-desc">Background music and soundtrack loops</span>
+        </div>
+        <div class="endpoint-row">
+          <span class="endpoint-url">GET /growtopia/GameData/Configs/:file.yaml</span>
+          <span class="endpoint-desc">Game system parameters & auction configs</span>
+        </div>
+        <div class="endpoint-row">
+          <span class="endpoint-url">GET /growtopia/GameData/ItemRenderers/:name.xml</span>
+          <span class="endpoint-desc">Custom item rendering & particle definitions</span>
+        </div>
+        <div class="endpoint-row">
+          <span class="endpoint-url">GET /growtopia/GameData/UI/BaseStyles.rcss</span>
+          <span class="endpoint-desc">RmlUi stylesheets and UI templates</span>
+        </div>
+      </div>
+
+      <pre class="code-box"><code># Caddy reverse proxy integration (server.toml / Caddyfile)
+cdn.growserver.test &#123;
+    reverse_proxy localhost:3000
+&#125;</code></pre>
+    </div>
+
+  </main>
+
+  <!-- Floating Audio Player Bar -->
+  <div id="playerDock" class="player-dock" style="display: none;">
+    <div class="wave">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <span id="nowPlayingText" style="font-size: 0.85rem; font-weight: 500;">Playing sound...</span>
+    <button id="stopAudioBtn" style="background: #ef4444; border: none; color: #fff; padding: 0.25rem 0.6rem; border-radius: 6px; cursor: pointer; font-size: 0.75rem;">Stop</button>
+  </div>
+
+  <footer>
+    <p>GrowServer Cache Service • Growtopia Asset Pipeline • Powered by Astro & Node.js</p>
+  </footer>
+
+  <script>
+    let currentAudio = null;
+    let activeBtn = null;
+    const playerDock = document.getElementById("playerDock");
+    const nowPlayingText = document.getElementById("nowPlayingText");
+    const stopAudioBtn = document.getElementById("stopAudioBtn");
+    const soundBtns = document.querySelectorAll(".sound-btn");
+    const searchInput = document.getElementById("soundSearch");
+    const filterBtns = document.querySelectorAll(".filter-btn");
+
+    function playSound(path, name, btn) {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        if (activeBtn) activeBtn.classList.remove("playing");
+      }
+
+      currentAudio = new Audio(path);
+      activeBtn = btn;
+      activeBtn.classList.add("playing");
+
+      playerDock.style.display = "flex";
+      nowPlayingText.textContent = name;
+
+      currentAudio.play().catch(err => {
+        console.warn("Playback error:", err);
+      });
+
+      currentAudio.onended = () => {
+        activeBtn.classList.remove("playing");
+        playerDock.style.display = "none";
+      };
+    }
+
+    soundBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const path = btn.getAttribute("data-path");
+        const name = btn.querySelector("span").textContent;
+        playSound(path, name, btn);
+      });
+    });
+
+    stopAudioBtn.addEventListener("click", () => {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+      }
+      if (activeBtn) activeBtn.classList.remove("playing");
+      playerDock.style.display = "none";
+    });
+
+    // Search filter
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        soundBtns.forEach(btn => {
+          const name = btn.getAttribute("data-name");
+          if (!q || name.includes(q)) {
+            btn.style.display = "flex";
+          } else {
+            btn.style.display = "none";
+          }
+        });
+      });
+    }
+
+    // Category filter
+    filterBtns.forEach(fBtn => {
+      fBtn.addEventListener("click", () => {
+        filterBtns.forEach(b => b.classList.remove("active"));
+        fBtn.classList.add("active");
+        const cat = fBtn.getAttribute("data-filter");
+
+        soundBtns.forEach(btn => {
+          const itemCat = btn.getAttribute("data-cat");
+          if (cat === "all" || itemCat === cat) {
+            btn.style.display = "flex";
+          } else {
+            btn.style.display = "none";
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -536,6 +536,13 @@ describe("Copied gt-localhost WASM client wired to GrowServer + growserver-cache
     const tileDisk = readFileSync(join(paths.cdnCacheDir, "game", "tiles_page1.rttex"));
     expect((await tileRes.arrayBuffer()).byteLength).toBe(tileDisk.byteLength);
 
+    // /cache/audio/mp3/about_theme.mp3 falls back to growserver-cache audio/ogg/about_theme.ogg
+    const mp3Res = await app.request("http://localhost/cache/audio/mp3/about_theme.mp3");
+    expect(mp3Res.status).toBe(200);
+    expect(mp3Res.headers.get("content-type")).toBe("audio/ogg");
+    const oggDisk = readFileSync(join(paths.cdnCacheDir, "audio", "ogg", "about_theme.ogg"));
+    expect((await mp3Res.arrayBuffer()).byteLength).toBe(oggDisk.byteLength);
+
     // Path traversal blocked (both URL-normalized and single-encoded)
     const travRes = await app.request("http://localhost/cache/%2e%2e/%2e%2e/package.json");
     expect([400, 403, 404]).toContain(travRes.status);
@@ -741,6 +748,68 @@ describe("Copied gt-localhost WASM client wired to GrowServer + growserver-cache
       expect(gidArgs[2]?.value).toBe("GrowHero");
     } finally {
       good.close();
+    }
+  });
+
+  test("live /enet decodes XOR-encoded ReGrowtopia 1.50 WASM logon and enter_game packets", async () => {
+    const xorEncode = (plain: Buffer): Buffer => {
+      const key = Buffer.from("-_-.PAWG69420.-_-", "ascii");
+      const out = Buffer.allocUnsafe(plain.length);
+      for (let i = 0; i < plain.length; i++) {
+        out[i] = plain[i]! ^ key[i % key.length]!;
+      }
+      return out;
+    };
+
+    const rec = makeFakeRecord(9200, "WasmXor_101", "");
+    spies.push(
+      spyOn(AccountDB, "getByProvider").mockResolvedValue(undefined),
+      spyOn(AccountDB, "create").mockResolvedValue({
+        id: 3,
+        player_id: rec.id,
+        provider_id: "guest_device",
+        account_id: "xor-dev",
+        password: null,
+        access_token: null,
+        refresh_token: null,
+        expires_at: null,
+        created_at: rec.created_at,
+        updated_at: rec.updated_at,
+      }),
+      spyOn(PlayerDB, "exists").mockResolvedValue(false),
+      spyOn(PlayerDB, "create").mockResolvedValue(rec),
+      spyOn(PlayerDB, "getById").mockResolvedValue(rec),
+      spyOn(PlayerDB, "updateLastSeen").mockResolvedValue(undefined),
+      spyOn(PlayerDB, "updateById").mockResolvedValue(undefined),
+      spyOn(PlayerDB, "saveProgress").mockResolvedValue(undefined),
+    );
+
+    const gw = startWebSocketGateway({ port: 0, serverLabel: "gtweb-xor", pingIntervalMs: 0 });
+    gateways.push(gw);
+
+    const client = new TestEnetClient();
+    await client.connect(`ws://127.0.0.1:${gw.port}/enet?cid=xor-device-987654`);
+    try {
+      await waitFor(() => client.verified && client.packets.some((p) => p.readUInt32LE(0) === PACKET_TYPE.SERVER_HELLO));
+
+      // Include a non-zero trailing byte like Emscripten SendPacket Func #1769
+      const rawLogon = Buffer.from(encodeTextPacket(PACKET_TYPE.GENERIC_TEXT, "requestedName|WasmXor", "protocol|209"));
+      rawLogon[rawLogon.length - 1] = 0x7f;
+      client.sendReliable(xorEncode(rawLogon));
+
+      await waitFor(() =>
+        client.packets.some((p) => parseVariantArgs(p)?.[0]?.value === "OnSuperMainStartAcceptLogonHrdxs47254722215a"),
+      );
+
+      const rawEnter = Buffer.from(encodeTextPacket(PACKET_TYPE.GAME_MESSAGE, "action|enter_game"));
+      rawEnter[rawEnter.length - 1] = 0x55;
+      client.sendReliable(xorEncode(rawEnter));
+
+      await waitFor(() =>
+        client.packets.some((p) => parseVariantArgs(p)?.[0]?.value === "OnRequestWorldSelectMenu"),
+      );
+    } finally {
+      client.close();
     }
   });
 });
