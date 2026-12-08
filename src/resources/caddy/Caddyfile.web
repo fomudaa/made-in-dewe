@@ -18,7 +18,17 @@ play.growserver.test {
 
 	encode zstd gzip
 
-	# Binary WebSocket game gateway (WSS -> WS on same origin, no CORS issues).
+	# ReGrowtopia 1.50 WASM client ENet-over-WebSocket gateway (/enet?cid=...).
+	handle /enet {
+		reverse_proxy localhost:17903 {
+			header_up Host {http.request.host}
+			header_up X-Real-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+
+	# Raw binary WebSocket game gateway (WSS -> WS on same origin, no CORS issues).
 	handle /ws {
 		reverse_proxy localhost:17903 {
 			header_up Host {http.request.host}
@@ -46,7 +56,7 @@ play.growserver.test {
 		}
 	}
 
-	# Built static Vite SPA (served by GrowServer from web/dist).
+	# Copied gt-localhost ReGrowtopia 1.50 WASM client, /cache/* (GrowServer cache), and /client/*.
 	handle {
 		reverse_proxy localhost:17903 {
 			header_up Host {http.request.host}

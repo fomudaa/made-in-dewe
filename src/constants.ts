@@ -53,6 +53,7 @@ export const WEB = {
     return envInt("WEB_WS_PORT", envInt("WEB_PORT", 17903));
   },
   WS_PATH: "/ws",
+  ENET_PATH: "/enet",
   MAX_CONNECTIONS: envInt("WEB_MAX_CONNECTIONS", 1024),
   MAX_FRAME_BYTES: envInt("WEB_MAX_FRAME_BYTES", 262_144),
   MAX_BUFFERED_BYTES: envInt("WEB_MAX_BUFFERED_BYTES", 4 * 1024 * 1024),
@@ -63,7 +64,7 @@ export const WEB = {
     return process.env.WEB_CDN_CACHE_DIR?.trim() || join("growserver-cache", "public", "growtopia");
   },
   get DIST_DIR(): string {
-    return process.env.WEB_DIST_DIR?.trim() || join("web", "dist");
+    return process.env.WEB_DIST_DIR?.trim() || join("web", "public");
   },
 };
 

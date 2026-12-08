@@ -1,6 +1,6 @@
 # GrowServer Web Client — Usage & Deployment Guide
 
-This guide explains how to run, build, configure, and deploy the optional browser client (`web/`) alongside GrowServer's existing native ENet/UDP server (`APK` / `PC`).
+This guide explains how to run, verify, configure, and deploy the browser web client (`web/`) copied directly from `gt-localhost/` (**ReGrowtopia 1.50 Emscripten WASM + WebGL + RmlUi**), wired directly into **GrowServer's authoritative game server** and **GrowServer's cache** (`growserver-cache/` + `items-v5.62.dat`) — completely replacing `gt-localhost`'s built-in server.
 
 All browser features are gated behind `WEB_CLIENT=1`. When unset or `0`, GrowServer runs strictly in native mode with **zero changes** to hosts, Caddy, login portal, CDN, or UDP ENet gameplay.
 
@@ -8,124 +8,87 @@ All browser features are gated behind `WEB_CLIENT=1`. When unset or `0`, GrowSer
 
 ## 1. Architecture Summary
 
-- **Shared authoritative server**: Browser clients connect via direct binary WebSocket frames (`/ws`, subprotocol `binary`) carrying standard Growtopia wire packets (`SERVER_HELLO`, `GENERIC_TEXT`, `GAME_MESSAGE`, `GAME_PACKET` / Tank + VariantList). Both ENet and WebSocket peers implement `TransportPeer` (`src/game/network/transport.ts`) and dispatch into the exact same handlers (`src/game/network/packet-dispatcher.ts`, `GameMessageMap`, `handleTankPacket`).
-- **Single-port browser gateway** (default `0.0.0.0:17903`):
-  - `GET /ws` — Binary WebSocket game gateway (`src/services/ws-gateway.ts`)
-  - `POST /api/web/register`, `POST /api/web/login`, `GET /api/web/session`, `POST /api/web/logout` — JSON auth issuing opaque `SessionDB` tokens (no plaintext passwords stored in tokens)
-  - `GET /api/web/meta`, `GET /api/web/health` — Server status & versioned `items.dat` cache-busting metadata
-  - `GET /cdn/items.dat?v=<hash>` & `GET /cdn/items.dat.z?v=<hash>` — `items.dat` (raw or zlib-deflated) with `ETag` / `304` and immutable cache headers when `?v=` matches
-  - `GET /cdn/growtopia/*?v=<hash>` — Static `.rttex` / `.wav` / `.ogg` assets served from `resources/cdn-static/` (custom items first) then `growserver-cache/public/growtopia/` (missing assets are logged and return `404`, never faked)
-  - `GET /*` — Built Vite SPA from `web/dist` (when built)
-- **Swappable `AssetProvider`**: The browser client decodes genuine Growtopia v5.62 `.rttex` sheets (with power-of-two stride padding support for non-PoT textures) and plays `.wav`/`.ogg` audio behind the `AssetProvider` interface (`web/src/assets/provider.ts`).
+- **Real copied `gt-localhost` WASM client (`web/`)**:
+  - `web/public/` — Copied from `gt-localhost/public/` (`index.html`, `MagnoliaClient-1.50.js`, `WebLoaderData/*`, `GameData/*`, `branding/*`, `intro-assets/*`, `manifest.json`, `ui-assets.json`, etc.).
+  - `web/data/client/upstream.wasm` — Audited `ReGrowtopia-1.50` binary (`4.6 MiB`, SHA-256 `9e5a82fa90926a8f33f651c672d7eed276538db51b083bfad034d1e7a2cf556d`), patched on startup by the verbatim copied patchers under `src/services/gt-web/client-patcher/`.
+  - `web/data/enet_codec.wasm` — Extracted native ENet range coder WASM module.
+  - `web/config/server.json` — Branding, splashes, sidebar HUD, health bar, autofill label, and menu button toggles (override server name anytime with `GT_WEB_SERVER_NAME`).
+  - `client.data` (`341,708,818` B, split into 17 × 20 MiB parts) — Streamed via HTTP `Range` (`206 Partial Content`) at `/client/client.data` from `web/data/client/parts/` if present, automatically falling back to `gt-localhost/data/client/parts/` (so the 326 MiB binary package is not duplicated in Git). On `localhost`/`127.0.0.1`, local `/client/client.data` is preferred first with CDN fallback; on remote hosts, CDN is tried first with `/client/client.data` fallback.
+- **Shared authoritative GrowServer backend (`src/services/ws-gateway.ts` + `src/services/gt-web/`)**:
+  - `GET /enet?cid=<deviceId>` (`Sec-WebSocket-Protocol: binary`) — ENet-over-WebSocket (`ENetServerPeer` + `zlib.crc32` + `enet_codec.wasm`) bridged via `GtWasmTransportPeer` implementing `TransportPeer`.
+  - Browser WASM players and native APK/PC UDP ENet (`17091`) players share the **exact same `World` instances, SQLite database (`PlayerDB`/`AccountDB`), store, locks, commands, and chat in real time**.
+  - **Protocol compatibility adapter (`src/services/gt-web/protocol-adapter.ts`)** transparently adapts outgoing `v5.62` packets for `ReGrowtopia-1.50` (`proto=209`) while leaving native ENet UDP `17091` and raw `/ws` peers untouched:
+    - `items.dat` v27 → **v18** (`src/services/gt-web/items-v18.ts`, all 16,580 items + custom items like `#8900 banner.rttex`)
+    - `OnSuperMainStartAcceptLogonHrdxs47254722215a` (`itemsV18Hash`, `localhost`, `cache/`, `proto=209|...|reprotocol=3|`)
+    - `SEND_MAP_DATA` `v0x19` → `v4` (including Sign `-1` → `0` trailer fix, Lock 8-byte `v0x19` trailer strip, Xenonite `fg 2072` 1-byte extra fix) and matching `SEND_TILE_UPDATE_DATA{,_MULTIPLE}` conversion
+    - `SEND_INVENTORY_STATE` clears bit 8 equipped flag so `OnSetClothing` doesn't XOR-unequip on join
+    - `OnSetBux` `int64` → `int32`
+    - Drops `5.47+`-only `OnSetFeatureEnableFlags` & `OnRequestHoustonPricing`
+  - **Authentication (`src/services/gt-web/logon.ts`)**:
+    - Registered GrowID (`tankIDName` + `tankIDPass`): verified directly via GrowServer's `PlayerDB` / `AccountDB` (`provider_id = "credential"`) and `Bun.password.verify()`.
+    - Guest accounts (`requestedName`): persisted in GrowServer's SQLite database via `AccountDB` (`provider_id = "guest_device"`). Clicking **Get a GrowID** (`action|growid`) in the Pause Menu upgrades the guest account in-place to a password-protected GrowID usable on both Web and Android/PC.
+- **GrowServer cache serving (`src/services/gt-web/routes.ts`)**:
+  - `GET /cache/items.dat` — v18 `items.dat` compiled live from GrowServer's `itemsModifiedRaw` (`items-v5.62.dat` + custom items), with `textureHash`, `extraFileHash`, and `itemRendererHash` synced against `growserver-cache/`.
+  - `GET /cache/player_tribute.dat` — GrowServer's compiled `.cache/player-tribute.dat`.
+  - `GET /cache/overrides.json` — Preload list including compiled GrowServer custom items (e.g. `growserver/interface/banner.rttex`) and `game/discord_logo.rttex`.
+  - `GET /cache/*` — Resolves in order: `web/public/cache/` (owner overrides) → `resources/cdn-static/` & `src/resources/custom-items/` (GrowServer custom items) → **`growserver-cache/public/growtopia/`** (`.rttex`, `.wav` with `.ogg` fallback, `GameData/ItemRenderers/*.xml`).
+  - Also exposes `/server-config.js`, `/api/client-readiness`, `/api/status`, `/api/autofill-items`, `/api/item-icon/:id.png` (rendered live from `growserver-cache` `.rttex` sheets), `/api/player-head`, `/api/client-error`, `/growtopia/server_data.php`, `/reEhtkssvWbhygankja.txt`, `/splashes.txt`, plus legacy `/ws`, `/api/web/*`, and `/cdn/*`.
+  - Sends `COOP: same-origin` / `COEP: credentialless` on top-level document loads and automatically skips them when `Sec-Fetch-Dest: iframe` so embedded previews work cleanly.
 
 ---
 
 ## 2. Prerequisites
 
 - [Bun](https://bun.sh) `>= 1.3` (tested on `bun 1.4.5`)
-- Dependencies installed:
+- Install dependencies:
   ```bash
   bun install --frozen-lockfile
-  bun install --cwd web
   ```
-- `items.dat` (auto-copied from `itemsdat-archive/items-v5.62.dat` into `.cache/items.dat` on first startup if absent)
-- Static game assets under `growserver-cache/public/growtopia/` (or set `WEB_CDN_CACHE_DIR`)
+- First-time server setup (skip wiki if offline):
+  ```bash
+  bun run src/index.ts setup --skip-wiki
+  ```
+- GrowServer `items.dat` (`itemsdat-archive/items-v5.62.dat`, auto-copied to `.cache/items.dat`) and `growserver-cache/public/growtopia/`.
 
 ---
 
 ## 3. Running Locally
 
-### Option A — Single-Port Production-Style Run (Recommended)
-
-Build the web client once, then start GrowServer with `WEB_CLIENT=1`:
+Verify copied client files, `upstream.wasm` SHA-256 patching, `client.data` parts, and GrowServer cache:
 
 ```bash
 bun run build:web
-WEB_CLIENT=1 bun run start:local
 ```
 
-Open **`http://localhost:17903`** in a desktop or mobile browser. Native APK/PC clients can simultaneously join on UDP port `17091` and play in the exact same worlds!
-
-### Option B — Vite HMR Development Mode (Two Terminals)
-
-Terminal 1 (GrowServer + WebSocket/API/CDN gateway on `:17903`):
-```bash
-WEB_CLIENT=1 bun run dev:app
-```
-
-Terminal 2 (Vite dev server on `:5173`, proxying `/api`, `/cdn`, and `/ws` to `127.0.0.1:17903`):
-```bash
-bun run dev:web
-```
-
-Open **`http://localhost:5173`**. To point Vite to a non-default gateway port, set `VITE_GATEWAY_URL=http://127.0.0.1:<port>`.
-
----
-
-## 4. Production Deployment (HTTPS / WSS with Caddy)
-
-Browsers require `https://` and `wss://` in production (especially for mobile play and audio). Use the standalone additive snippet **`src/resources/caddy/Caddyfile.web`** so your existing native `Caddyfile` / `Caddyfile.dev` remain completely untouched:
-
-1. Copy `src/resources/caddy/Caddyfile.web` and replace `play.growserver.test` with your public domain.
-2. Remove `tls internal` so Caddy obtains automatic Let's Encrypt TLS certificates.
-3. Build the SPA (`bun run build:web`).
-4. Start GrowServer with `WEB_CLIENT=1` and restrict origins:
-   ```bash
-   WEB_CLIENT=1 \
-   WEB_CORS_ORIGINS="https://play.yourdomain.com" \
-   WEB_WS_ORIGINS="https://play.yourdomain.com" \
-   bun run start
-   ```
-5. Import or run Caddy with your `Caddyfile.web`. Because `/`, `/api/web/*`, `/cdn/*`, and `/ws` all share one origin, there are no mixed-content or cross-origin issues.
-
----
-
-## 5. Environment Variables
-
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `WEB_CLIENT` | unset (`off`) | Set `1` / `true` / `yes` to enable the browser HTTP + WebSocket gateway |
-| `WEB_WS_PORT` / `WEB_PORT` | `17903` | Port bound by `ws-gateway` + `web-api` (`0.0.0.0`) |
-| `WEB_WS_ORIGINS` | unset (allow all) | Comma-separated allowed `Origin` headers for `/ws` upgrades |
-| `WEB_CORS_ORIGINS` | unset (allow all) | Comma-separated allowed `Origin` headers for `/api/web/*` and `/cdn/*` |
-| `WEB_CDN_CACHE_DIR` | `growserver-cache/public/growtopia` | Directory holding `game/`, `audio/`, `interface/` asset files |
-| `WEB_DIST_DIR` | `web/dist` | Directory holding the built Vite SPA bundle |
-| `WEB_MAX_CONNECTIONS` | `1024` | Maximum concurrent WebSocket connections (excess closed with HTTP `503`) |
-| `WEB_MAX_FRAME_BYTES` | `262144` (256 KiB) | Maximum incoming binary WebSocket frame size (oversized closed with `1009`) |
-| `WEB_MAX_BUFFERED_BYTES` | `4194304` (4 MiB) | Per-peer send buffer cap before closing slow clients (`1013`) |
-| `WEB_PING_INTERVAL_MS` | `15000` | Server WebSocket keepalive ping interval in ms |
-| `WEB_IDLE_TIMEOUT_MS` | `60000` | Disconnect silent WebSocket peers after this many ms (`4000`) |
-| `WEB_AUTH_TIMEOUT_MS` | `30000` | Disconnect unauthenticated WebSocket peers after this many ms (`4001`) |
-| `VITE_GATEWAY_URL` | `http://127.0.0.1:17903` | Gateway target used by Vite dev proxy (`web/vite.config.ts`) |
-
----
-
-## 6. Controls
-
-- **Desktop**: `A`/`D` or `←`/`→` move, `W`/`↑`/`Space` jump (double-jump supported), `S`/`↓` drop through platforms, **Click / Hold** tile to punch/place/wrench (double-click door or press `E` to enter), `F` punch facing tile, `1`–`9` hotbar slots, `B` or `Tab` toggle backpack, `Enter` focus chat, `Esc` close dialog / unfocus chat, **Mouse wheel** zoom.
-- **Mobile / Touch**: On-screen `◀`/`▶` D-pad, `▲` Jump, `USE` punch/place facing tile, tap/hold any tile in range directly (double-tap door to enter), toggle touch overlay anytime via the `Pad` button in the top bar.
-
----
-
-## 7. Swapping Custom Pixel-Art Assets Later
-
-To replace temporary Growtopia `.rttex` assets with your own original PNG/WebP pixel art without changing renderer, HUD, or networking code:
-
-1. Implement the `AssetProvider` interface in `web/src/assets/provider.ts` (`getTexture`, `getTextureSync`, `getAudioUrl`, `prefetch`, `getMissingAssets`, `onTextureLoaded`). `decodeStandardImageToTexture()` is already provided in `web/src/assets/rttex.ts`.
-2. Swap the `new GrowtopiaCdnAssetProvider(...)` instantiation in `web/src/main.ts` with your custom provider.
-
----
-
-## 8. Running Tests & Load Benchmark
+Start GrowServer with the web client enabled (single port `17903` + native UDP ENet `17091`):
 
 ```bash
-# Server typecheck + full unit & integration test suite (including ENet+WS cross-play & anti-cheat)
-bun run tsc --noEmit
-bun test
-
-# Web client typecheck + production bundle
-bun run build:web
-
-# 50-client concurrent WebSocket benchmark (latency percentiles & memory usage)
-bun run scripts/loadtest-ws.ts 50 10
+WEB_CLIENT=1 bun run start
+# or
+bun run start:web
 ```
+
+Open **`http://localhost:17903`** in Chrome/Edge/Firefox/Safari with WebGL enabled. Native APK/PC clients can join UDP port `17091` at the same time and play in the same worlds.
+
+---
+
+## 4. Configuration & Environment Variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WEB_CLIENT` | `0` | Set to `1` to enable the web gateway on `WEB_PORT` |
+| `WEB_PORT` / `WEB_WS_PORT` | `17903` | Single HTTP + `/enet` + `/ws` port |
+| `WEB_CDN_CACHE_DIR` | `growserver-cache/public/growtopia` | GrowServer cache root served on `/cache/*` and `/cdn/growtopia/*` |
+| `WEB_DIST_DIR` | `web/public` | Static web client directory |
+| `GT_WEB_SERVER_NAME` | `web/config/server.json` (`MagnoliaPS`) | Override displayed server name (printable ASCII, max 18 chars for WASM patch) |
+| `WEB_CLIENT_ORIGIN` | `*` | Optional comma-separated WebSocket `Origin` allowlist |
+| `WEB_CORS_ORIGINS` | `*` | Optional comma-separated HTTP CORS allowlist |
+| `WEB_MAX_CONNECTIONS` | `1024` | Max concurrent browser WebSocket connections |
+
+---
+
+## 5. Production Deployment with Caddy
+
+See `src/resources/caddy/Caddyfile.web` for a single-domain HTTPS/WSS reverse proxy configuration forwarding `/enet`, `/ws`, `/api/web/*`, `/cdn/*`, `/cache/*`, `/client/*`, and static files to `localhost:17903`.
+
+> **Note before deleting `gt-localhost/`**: Move `gt-localhost/data/client/parts/` into `web/data/client/parts/` first if you want offline/local `/client/client.data` streaming to remain available without relying on the CDN fallback.

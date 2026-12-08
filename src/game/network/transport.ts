@@ -40,6 +40,10 @@ export interface WsSocketData {
   ip: string;
   connectedAt: number;
   origin?: string;
+  /** `"raw"` for `/ws` Growtopia binary framing, `"enet"` for `/enet` ReGrowtopia 1.50 ENet-over-WS. */
+  mode?: "raw" | "enet";
+  /** Persistent browser device identifier passed via `/enet?cid=...`. */
+  clientDeviceId?: string;
 }
 
 /** Type guard distinguishing a `TransportPeer` from a raw `growtopia.wasm` `Peer`. */

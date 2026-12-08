@@ -1,22 +1,26 @@
 {
-  "name": "GrowServer Web",
-  "short_name": "GrowServer",
-  "description": "Playable Growtopia private server browser client with cross-play.",
+  "name": "Growtopia",
+  "short_name": "Growtopia",
+  "description": "Growtopia Web Edition",
   "start_url": "/",
+  "id": "/",
+  "scope": "/",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#1e1e1e",
-  "theme_color": "#186b8b",
+  "background_color": "#0b1824",
+  "theme_color": "#0b1824",
   "icons": [
     {
       "src": "/branding/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/branding/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/branding/icon-maskable.png",
@@ -24,5 +28,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "categories": ["games", "entertainment"]
 }

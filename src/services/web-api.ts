@@ -18,6 +18,7 @@ import { serverManager } from "../game/server/server-manager";
 import { Collection } from "../utils/collection";
 import { logger } from "../utils/logger";
 import { getActiveWebSocketGateway } from "./ws-gateway";
+import { registerGtWebRoutes } from "./gt-web/routes";
 
 const webLogger = logger.child({ service: "WebAPI" });
 
@@ -82,14 +83,18 @@ function getMimeType(filePath: string): string {
   switch (extname(filePath).toLowerCase()) {
     case ".rttex":
     case ".dat":
+    case ".data":
     case ".z":
       return "application/octet-stream";
+    case ".wasm":
+      return "application/wasm";
     case ".html":
       return "text/html; charset=utf-8";
     case ".js":
     case ".mjs":
       return "text/javascript; charset=utf-8";
     case ".css":
+    case ".rcss":
       return "text/css; charset=utf-8";
     case ".svg":
       return "image/svg+xml";
@@ -111,8 +116,10 @@ function getMimeType(filePath: string): string {
     case ".json":
       return "application/json; charset=utf-8";
     case ".txt":
+    case ".md":
       return "text/plain; charset=utf-8";
     case ".xml":
+    case ".rml":
       return "application/xml; charset=utf-8";
     case ".woff2":
       return "font/woff2";
@@ -546,10 +553,16 @@ export function createWebApiApp(options: WebApiOptions = {}): Hono {
     return await serveCdnAsset(c, rel);
   });
 
-  // Serve built static SPA files from web/dist when available.
+  // Mount copied gt-localhost ReGrowtopia 1.50 WASM client routes backed by GrowServer & growserver-cache.
+  registerGtWebRoutes(app, {
+    cdnCacheDir,
+    customCdnDir,
+  });
+
+  // Serve static web client files from web/public (copied gt-localhost client) when available.
   app.get("/*", async (c) => {
     const reqPath = c.req.path;
-    if (reqPath.startsWith("/api/") || reqPath.startsWith("/cdn/") || reqPath === WEB.WS_PATH) {
+    if (reqPath.startsWith("/api/") || reqPath.startsWith("/cdn/") || reqPath === WEB.WS_PATH || reqPath === WEB.ENET_PATH) {
       return c.text("Not Found", 404);
     }
 
@@ -576,7 +589,7 @@ export function createWebApiApp(options: WebApiOptions = {}): Hono {
       });
     }
 
-    // SPA client-side route fallback (only when built index.html exists and request has no file extension).
+    // SPA client-side route fallback (only when index.html exists and request has no file extension).
     if (!extname(rel)) {
       const indexFile = await resolveSafeFile(distDir, "index.html");
       if (indexFile) {
@@ -586,17 +599,19 @@ export function createWebApiApp(options: WebApiOptions = {}): Hono {
           "Cache-Control": "no-cache",
         });
       }
+      return c.json(
+        {
+          status: "ok",
+          service: "growserver-web-gateway",
+          wsPath: WEB.WS_PATH,
+          enetPath: WEB.ENET_PATH,
+          hint: "Web client files not found in web/public.",
+        },
+        200,
+      );
     }
 
-    return c.json(
-      {
-        status: "ok",
-        service: "growserver-web-gateway",
-        wsPath: WEB.WS_PATH,
-        hint: "Web client bundle not built yet. Run Vite dev server in web/ or build web/dist.",
-      },
-      200,
-    );
+    return c.text("Not Found", 404);
   });
 
   return app;
